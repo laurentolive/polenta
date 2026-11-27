@@ -531,11 +531,34 @@ wait_https() {
   die "https://$domain ne répond pas après ${timeout}s (certificat TLS ? DNS ? ports 80/443 ?)."
 }
 
+# GH53 — certificat fourni (CA privée) : curl ne connaît pas la CA et rejetterait le certificat. On
+# vérifie que le serveur sert exactement le certificat fourni (empreinte SHA-256), puis que la forge répond.
+wait_https_provided() {
+  local domain="$1" cert="$2" timeout="${3:-180}" health="${4:-/api/healthz}" t=0 want got
+  want="$(openssl x509 -in "$cert" -noout -fingerprint -sha256 2>/dev/null || true)"
+  [[ -n "$want" ]] || die "certificat fourni illisible : $cert"
+  while (( t < timeout )); do
+    got="$(echo | openssl s_client -connect 127.0.0.1:443 -servername "$domain" 2>/dev/null | openssl x509 -noout -fingerprint -sha256 2>/dev/null || true)"
+    if [[ "$got" == "$want" ]] && curl -fsSk -o /dev/null --max-time 10 --resolve "$domain:443:127.0.0.1" "https://$domain$health" 2>/dev/null; then
+      return 0
+    fi
+    sleep 5; t=$((t + 5))
+  done
+  docker logs --tail 30 "$CADDY_CONTAINER" >&2 || true
+  die "https://$domain ne sert pas le certificat fourni après ${timeout}s (DNS, ports 80/443 ou Caddy ?)."
+}
+
 # GH61 — point de bascule : managed → wait_https (TLS réel) ; external → sonde réseau interne sur
 # EDGE_NETWORK (le chemin /healthz désigne le client web, sinon la forge).
 wait_front() {
   local name="$1" domain="$2" timeout="${3:-180}" health="${4:-/api/healthz}"
-  if ! caddy_external; then wait_https "$domain" "$timeout" "$health"; return; fi
+  if ! caddy_external; then
+    # GH53 — instance à certificat fourni : sonde par empreinte (voir wait_https_provided)
+    if [[ "$(env_get "$(instance_env "$name")" TLS_PROVIDED)" == 1 ]]; then
+      wait_https_provided "$domain" "$(instance_dir "$name")/tls/cert.pem" "$timeout" "$health"; return
+    fi
+    wait_https "$domain" "$timeout" "$health"; return
+  fi
   if [[ "$health" == /healthz ]]; then
     wait_edge_http "$name" "polenta-web-$name:8787" "$health" "$timeout"
   else
@@ -817,7 +840,8 @@ cmd_instance_add() {
   inst_compose "$name" up -d >/dev/null 2>&1 || inst_compose "$name" up -d
   wait_healthy "$name"; ok "forge démarrée (réseau isolé polenta-$name)"
   caddy_add_site "$name" "$domain"
-  wait_front "$name" "$domain"; front_ok "$domain" " (certificat TLS valide)"
+  wait_front "$name" "$domain"
+  if [[ -n "$tls_cert" ]]; then front_ok "$domain" " (certificat fourni, empreinte vérifiée)"; else front_ok "$domain" " (certificat TLS valide)"; fi
 
   ensure_ops_account "$name"
   ensure_service_token "$name"

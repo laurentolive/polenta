@@ -40,6 +40,9 @@ api_target() {
     if [[ -n "$ip" ]]; then API_URL="http://$ip:3000"; API_RESOLVE=(); return 0; fi
   fi
   API_URL="https://$API_DOMAIN"; API_RESOLVE=(--resolve "$API_DOMAIN:443:127.0.0.1")
+  # GH53 — certificat fourni (CA privée) : l'hôte ne connaît pas sa CA. L'appel reste sur le Caddy local
+  # (127.0.0.1) ; le certificat servi a été vérifié par empreinte au démarrage (wait_https_provided).
+  if [[ -n "$API_NAME" && "$(env_get "$(instance_env "$API_NAME")" TLS_PROVIDED)" == 1 ]]; then API_RESOLVE+=(-k); fi
 }
 
 # api METHODE CHEMIN [JSON] [en-têtes supplémentaires…]

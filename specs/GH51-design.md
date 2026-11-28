@@ -108,4 +108,4 @@ Forge : `acme.forge.esquaresoft.fr` (Forgejo 15.0.9, VPS de test). Client public
 
 **Conséquence sur le design** : C5 est tranché par le point 5 : renouvellement silencieux, car la forge accepte le `refresh_token`. Le code couvre déjà ce cas.
 
-**Écart E4 (à valider)** : la redirection à enregistrer pour le client public est `http://127.0.0.1/callback` (chemin inclus), et non `http://127.0.0.1/` comme écrit en D2 de la spec. Le port reste libre. Le code ne change pas.
+**Écart E4 (validé le 2026-11-28)** : la redirection à enregistrer pour le client public est `http://127.0.0.1/callback` (chemin inclus), et non `http://127.0.0.1/` comme écrit en D2 de la spec. Le port reste libre. Le code ne change pas. La spec D2 est mise à jour en conséquence.

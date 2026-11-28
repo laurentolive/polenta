@@ -92,16 +92,20 @@ ligne de `createHash` + `randomBytes`) est réécrit dans le module desktop.
 - **S1 — cœur main** : types et config (`forgeSsoClientId`), option `form`, `forgejo-sso.ts`, `loopback-callback.ts`, `auth.service.ts` (`ssoLogin`, `ssoCancel`, renouvellement, `logout`). Tests unitaires et intégration avec `startFakeForge` (voir `GH51-tests.md`). Vérification niveau 1.
 - **S2 — intégration** : `guard` (C6), canaux IPC et api-client (C7), renderer et i18n (C12), script d'admin (C11). Tests : canaux (`channel-policy.test.ts`), `guard` (relance sur 401), script (`deploy/tests`). Vérification niveau 2 (`pnpm test` complet, puis specs e2e voisines du login). Mise à jour de `specs/ANALYSE-SERVEUR-AUTOHEBERGE.md` §4.3-10 et §4.5 si le code diverge du texte ; chaque mise à jour est notée dans `GH51-sprint2.md`.
 
-## 9. Vérification préalable (bloquante avant merge)
+## 9. Vérification préalable (faite le 2026-11-28 sur la forge de test)
 
-Non faite. Elle nécessite la forge de test (kit, `polenta-admin oauth-app create --public`). Le résultat décide de C5 (renouvellement ou nouvelle connexion) et sera consigné ici :
+Forge : `acme.forge.esquaresoft.fr` (Forgejo 15.0.9, VPS de test). Client public `polenta-gh51-cb` (`780306e2-777d-4dd5-aa40-24a5755ae4a8`), enregistré avec la redirection `http://127.0.0.1/callback`. Parcours joué par un navigateur headless (Playwright) sur la vraie page de consentement ; les contrôles d'échange sont des requêtes HTTP directes. Test temporaire, non commité.
 
 | # | Point | Résultat |
 |---|---|---|
-| 1 | client public, pas de `client_secret` | à faire |
-| 2 | PKCE S256, redirection `http://127.0.0.1:<port>/callback` à un port non enregistré | à faire |
-| 3 | échange avec `code_verifier` ; sans verifier refusé | à faire |
-| 4 | `expires_in` mesuré | à faire |
-| 5 | présence du `refresh_token` ; échange `grant_type=refresh_token` | à faire |
+| 1 | client public, pas de `client_secret` | OK : `polenta-admin oauth-app create --public` n'affiche que le `client_id`, et la réponse de l'échange ne contient pas de `client_secret`. |
+| 2 | PKCE S256, redirection `http://127.0.0.1:<port>/callback` à un port non enregistré | OK avec `http://127.0.0.1/callback` enregistré : le port libre (47123) est accepté et le consentement affiche la redirection. **Écart** : enregistré comme `http://127.0.0.1/` (D2), la même requête est refusée (« Unregistered Redirect URI ») : le chemin doit être enregistré tel quel. |
+| 3 | échange avec `code_verifier` ; sans verifier refusé | OK : sans verifier, 400 `unauthorized_client` (« failed PKCE code challenge ») ; verifier faux, 400 ; verifier juste, 200. |
+| 4 | `expires_in` mesuré | 3600 s (access token). |
+| 5 | `refresh_token` présent ; échange `grant_type=refresh_token` | OK : `refresh_token` présent ; le grant renvoie 200, un nouvel access token et un nouveau `refresh_token` (rotation). |
 
-Les tests du fake forge prouvent la logique du client, pas le comportement réel de Forgejo.
+**Parcours applicatif** (`AuthService.ssoLogin` contre la vraie forge) : connexion du compte `gh51-test`, identité vérifiée, jeton stocké et utilisable (200), renouvellement forcé (jeton différent, 200, `refresh_token` tourné).
+
+**Conséquence sur le design** : C5 est tranché par le point 5 : renouvellement silencieux, car la forge accepte le `refresh_token`. Le code couvre déjà ce cas.
+
+**Écart E4 (à valider)** : la redirection à enregistrer pour le client public est `http://127.0.0.1/callback` (chemin inclus), et non `http://127.0.0.1/` comme écrit en D2 de la spec. Le port reste libre. Le code ne change pas.

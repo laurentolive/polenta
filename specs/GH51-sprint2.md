@@ -44,7 +44,7 @@ Design : `specs/GH51-design.md` (C6 à C12, §8). Scénarios : `specs/GH51-tests
 
 ## Comment tester à la main
 
-1. Sur la forge de test, créer le client public : `polenta-admin --instance <nom> oauth-app create --public polenta-desktop http://127.0.0.1/` (noter le `client_id`).
+1. Sur la forge de test, créer le client public : `polenta-admin --instance <nom> oauth-app create --public polenta-desktop http://127.0.0.1/callback` (noter le `client_id`). Le chemin `/callback` doit être enregistré tel quel : avec `http://127.0.0.1/`, Forgejo refuse le parcours (écart E4, `specs/GH51-design.md` §9).
 2. Dans la configuration machine du poste (`%ProgramData%\Polenta\config.json`, ou le fichier désigné par `POLENTA_CONFIG`) : `{"defaultServer": "https://<forge>", "forgeSsoClientId": "<client_id>"}`.
 3. Lancer le desktop, choisir le serveur de la forge : le bouton « Se connecter avec le navigateur » doit apparaître au-dessus du champ identifiant.
 4. Cliquer, autoriser dans le navigateur : le compte se connecte et les dépôts de la forge s'affichent.

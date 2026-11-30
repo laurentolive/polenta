@@ -24,6 +24,7 @@ import { LinkFieldPopover } from '../links/LinkFieldPopover'
 import { LinkList } from '../links/LinkList'
 import { useProjectSchema } from '../../hooks/useProjectSchema'
 import { useScrollToNode } from '../../hooks/useScrollToNode'
+import { useGotoFolderReveal } from '../../hooks/useGotoFolderReveal'
 import { useViewScrollMemory } from './viewScrollMemory'
 import { StepsTable } from '../StepsTable'
 import type { StepDraft } from '../StepsTable'
@@ -1979,10 +1980,15 @@ function ExcelViewInner({
   const renderedRowCount = renderAllRows
     ? filteredRows.length
     : Math.max(INITIAL_RENDERED_ROWS, gotoIndex + INITIAL_RENDERED_ROWS, anchorIndex + INITIAL_RENDERED_ROWS, memoryIndex + INITIAL_RENDERED_ROWS)
+  // GH476 — cible goto dans un dossier replié : ses dossiers parents sont dépliés, et le défilement
+  // attend que la ligne soit rendue (sinon il viserait l'en-tête du dossier replié).
+  const gotoInCollapsedFolder = useGotoFolderReveal({
+    root, gotoNodeId, gotoSeq, foldersHidden, collapsedFolders: collapsedFolderIds, onCollapsedFoldersChange,
+  })
   // T164 — "goto" : défiler jusqu'à la ligne / ligne de groupe portant data-node-id
   // (les lignes portent `scroll-mt-8` pour ne pas finir sous le <thead> sticky).
   // GH230 — après le rendu des lignes (sinon le repli viserait une des premières).
-  useScrollToNode(containerRef, scrollMemory.blocksGoto ? null : gotoNodeId, gotoSeq, { root, ready: renderAllRows || gotoIndex >= 0 })
+  useScrollToNode(containerRef, scrollMemory.blocksGoto ? null : gotoNodeId, gotoSeq, { root, ready: (renderAllRows || gotoIndex >= 0) && !gotoInCollapsedFolder })
   useScrollToNode(containerRef, scrollMemory.restoring ? null : anchorNodeId, undefined, { root, ready: renderAllRows || anchorIndex >= 0 })
 
   // GH229 §3.4 — élément ciblé (lien suivi) masqué par un filtre actif : le filtre est conservé,

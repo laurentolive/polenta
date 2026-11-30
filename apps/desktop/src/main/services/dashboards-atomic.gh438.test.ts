@@ -44,7 +44,9 @@ describe('GH438 — lecture pendant l\'écriture d\'un dashboard partagé', () =
     expect(reads).toBeGreaterThan(0)
     expect(absent).toEqual([])
     expect((await dashboards.get(repo, U, d.id))?.title).toBe('T200')
-  })
+    // 200 écritures atomiques sous Windows : 11 à 18 s seul, plus de 20 s sous la charge de la suite
+    // complète (mesuré le 2026-11-30, aussi sur main). Le test est lent, il n'est pas bloqué.
+  }, 60_000)
 
   it('aucun fichier temporaire ne reste dans le dossier de l\'objet', async () => {
     const d = await dashboards.create(repo, U, { title: 'T0', scope: 'shared', createdBy: U })

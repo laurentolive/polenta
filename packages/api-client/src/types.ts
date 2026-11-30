@@ -75,6 +75,7 @@ import type { Issue, RequirementReflectionsList, TransitionCheck, Validation, Va
   ExportKind,
   ExportFormat,
   ExportTemplateListResult,
+  TemplateImportResult,
   TemplateExportFormat,
   ExportResult,
   ExecutionSheetLocale,
@@ -312,6 +313,15 @@ export interface FileDiffContents {
   oldMissing?: boolean
   newMissing?: boolean
 }
+
+/** GH46 — résultat de `drawio.openForEdit` : XML complet du fichier et empreinte SHA-256 des octets lus. */
+export type DrawioEditOpenResult = { status: 'ok'; xml: string; baseHash: string } | { status: 'error'; message: string }
+
+/** GH46 — résultat de `drawio.saveEdit` : `conflict` si le fichier a changé depuis `baseHash`. */
+export type DrawioEditSaveResult =
+  | { status: 'ok'; baseHash: string }
+  | { status: 'conflict' }
+  | { status: 'refused'; message: string }
 
 export interface DrawioPage {
   id: string
@@ -664,6 +674,11 @@ export interface ApiClient {
     setup(remote: string, pat: string): Promise<{ login: string; name: string; email: string }>
     startDeviceFlow(remote: string): Promise<DeviceFlowSession>
     pollDeviceFlow(remote: string, deviceCode: string): Promise<DeviceFlowPollResult>
+    /** GH51 — desktop : connexion par le navigateur vers la forge Forgejo `defaultServer` (client public).
+     *  Se résout au retour de la forge ; rejette avec un message fixe (annulation, délai, refus…). */
+    ssoLogin(remote: string): Promise<ForgeAccount>
+    /** GH51 — desktop : interrompt la connexion par le navigateur en cours. */
+    ssoCancel(): Promise<void>
     /** GH45 — type de forge d'un serveur (écran de connexion). */
     detectForge(serverUrl: string): Promise<ForgeDetection>
     /** GH45 — connexion identifiant + mot de passe (+ 2FA) : la forge crée un jeton, seul conservé. */
@@ -702,6 +717,10 @@ export interface ApiClient {
     read(repoPath: string, relativePath: string, ref?: string | null): Promise<DrawioPage[] | null>
     /** Ouvre le fichier dans l'application associée du poste (best effort, aucune erreur si absente). */
     openExternal(repoPath: string, relativePath: string): Promise<void>
+    /** GH46 (web) — XML d'un diagramme du repo pour l'éditeur embarqué, et son empreinte SHA-256. */
+    openForEdit(repoPath: string, relativePath: string): Promise<DrawioEditOpenResult>
+    /** GH46 (web) — enregistre le XML si le fichier n'a pas changé depuis `baseHash` (sinon `conflict`). */
+    saveEdit(repoPath: string, relativePath: string, xml: string, baseHash: string): Promise<DrawioEditSaveResult>
   }
   image: {
     /**
@@ -1140,6 +1159,12 @@ export interface ApiClient {
     /** GH34 — copie les gabarits d'exemple livrés avec l'application dans la bibliothèque
      *  (sous-dossier dédié, fichiers existants jamais écrasés) ; renvoie le nombre de fichiers copiés. */
     installExampleTemplates(): Promise<{ folder: string; copied: number }>
+    /** GH54 (web) — ajoute un gabarit à la bibliothèque personnelle : sélecteur de fichier, puis envoi.
+     *  `replace` : remplace un gabarit de même nom (sinon `exists`). `expectedName` : pour remplacer une
+     *  ligne précise, le fichier choisi doit porter ce nom (sinon `refused`). */
+    importTemplate(format: TemplateExportFormat, replace: boolean, expectedName?: string): Promise<TemplateImportResult>
+    /** GH54 (web) — supprime un gabarit de la bibliothèque personnelle. */
+    deleteTemplate(relPath: string): Promise<{ status: 'ok' } | { status: 'refused'; message: string }>
     /** GH34 — depuis la route `/print/drawio-snapshot` : diagramme `index` rendu (rectangle en px
      *  CSS, `null` si échec), ou fin du rendu (`index = -1`). N'a d'effet que dans la fenêtre
      *  cachée de capture d'un export Word par gabarit. */

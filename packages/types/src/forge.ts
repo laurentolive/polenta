@@ -36,6 +36,11 @@ export interface MachineConfig {
   /** `false` : vérification des mises à jour désactivée et verrouillée. */
   autoUpdate?: false
   /**
+   * GH51 — identifiant du client OAuth public créé sur la forge `defaultServer` (`polenta-admin
+   * oauth-app create --public`). Absent → pas de bouton « Se connecter avec le navigateur ».
+   */
+  forgeSsoClientId?: string
+  /**
    * GH53 — chemin absolu d'un PEM (une ou plusieurs CA, racine ou chaîne) de l'autorité privée de
    * l'entreprise. Ajouté aux CA publiques pour les appels à la forge et pour git ; jamais en remplacement.
    */

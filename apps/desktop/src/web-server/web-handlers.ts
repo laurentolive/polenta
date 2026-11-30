@@ -1,6 +1,6 @@
 import * as fsP from 'fs/promises'
 import * as path from 'path'
-import type { ExportKind, ExportFormat, ExecutionSheetLocale, UpdateState } from '@polenta/types'
+import type { ExportKind, ExportFormat, ExecutionSheetLocale, TemplateExportFormat, UpdateState } from '@polenta/types'
 import type { Container } from '../main/ipc/index'
 import type { HandlerRegistry } from '../main/ipc/registry'
 import { findAvailableFileName, importFileIntoRepo, saveExport, saveExecutionSheet } from '../main/ipc/file-ops'
@@ -124,12 +124,32 @@ export function registerWebHandlers(r: HandlerRegistry, ctx: WebHandlerContext):
     await uploads.remove(uploadId)
     return result
   })
+  // GH46 — édition d'un diagramme dans l'éditeur embarqué : lecture (XML + empreinte) et enregistrement
+  // conditionnel à l'empreinte d'ouverture (conflit si le fichier a changé entre-temps).
+  handle('web:drawio-open', (_e, repoPath: string, relativePath: string) => c.drawioEdit.open(repoPath, relativePath))
+  handle('web:drawio-save', (_e, repoPath: string, relativePath: string, xml: string, baseHash: string) =>
+    c.drawioEdit.save(repoPath, relativePath, xml, baseHash))
   handle('web:drawio-import', async (_e, repoPath: string, uploadId: string) => {
     const file = await uploaded(uploadId)
     const result = await importFileIntoRepo(repoPath, file.filePath, 'diagrams', file.fileName)
     await uploads.remove(uploadId)
     return result
   })
+  // GH54 — gabarit d'export envoyé dans la bibliothèque personnelle de l'utilisateur. Le fichier envoyé
+  // est toujours supprimé, réussite ou refus.
+  handle('web:export-template-import', async (_e, format: TemplateExportFormat, uploadId: string, replace: boolean, expectedName: string | null) => {
+    const file = await uploaded(uploadId)
+    try {
+      // Remplacement d'une ligne précise : le fichier doit porter le nom de cette ligne.
+      if (typeof expectedName === 'string' && file.fileName !== expectedName) {
+        return { status: 'refused' as const, message: `Pour remplacer « ${expectedName} », choisissez un fichier portant ce nom.` }
+      }
+      return await c.exportTemplateLibrary.importFile(format, file.filePath, file.fileName, replace === true)
+    } finally {
+      await uploads.remove(uploadId)
+    }
+  })
+  handle('web:export-template-delete', (_e, relPath: string) => c.exportTemplateLibrary.deleteFile(relPath))
   handle('web:execution-sheet-preview', async (_e, repoPath: string, campaignId: string, uploadId: string, workspaceDir?: string) => {
     const file = await uploaded(uploadId)
     return c.campaignExecution.preview(repoPath, campaignId, file.filePath, workspaceDir)

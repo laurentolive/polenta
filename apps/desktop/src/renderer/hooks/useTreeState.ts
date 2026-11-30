@@ -187,6 +187,24 @@ export function treeFindNode(root: TypeTreeNode[], id: string): TypeTreeNode | n
   return null
 }
 
+/**
+ * GH476 — dossiers parents de `id`, de la racine au parent direct (vide pour un nœud de premier
+ * niveau) ; `null` si `id` n'est pas dans l'arbre (pas encore reçu, à ne pas confondre avec « sans parent »).
+ */
+export function treeAncestorIds(root: TypeTreeNode[], id: string): string[] | null {
+  const path: string[] = []
+  const visit = (nodes: TypeTreeNode[]): boolean => {
+    for (const n of nodes) {
+      if (n.id === id) return true
+      path.push(n.id)
+      if (visit(n.children)) return true
+      path.pop()
+    }
+    return false
+  }
+  return visit(root) ? path : null
+}
+
 export function treeFindByObjectId(root: TypeTreeNode[], objectId: string): TypeTreeNode | null {
   for (const n of root) {
     if (n.kind === 'item' && n.objectId === objectId) return n

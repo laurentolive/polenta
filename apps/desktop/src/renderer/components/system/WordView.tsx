@@ -19,6 +19,7 @@ import { MultiEnumPopover } from './MultiEnumPopover'
 import { AnchoredPopover } from './AnchoredPopover'
 import { useProjectSchema } from '../../hooks/useProjectSchema'
 import { useScrollToNode } from '../../hooks/useScrollToNode'
+import { useGotoFolderReveal } from '../../hooks/useGotoFolderReveal'
 import { useViewScrollMemory } from './viewScrollMemory'
 import { StepsTable } from '../StepsTable'
 import type { StepDraft } from '../StepsTable'
@@ -875,7 +876,12 @@ export const WordView = memo(function WordView({
   // GH300 — retour sur une page déjà vue (onglet, Précédent, passage par une autre vue) : sa
   // position l'emporte sur l'ancrage et la cible goto rejouée.
   const scrollMemory = useViewScrollMemory(containerRef, scrollMemoryKey, { gotoNodeId, gotoSeq })
-  useScrollToNode(containerRef, scrollMemory.blocksGoto ? null : gotoNodeId, gotoSeq, { root })
+  // GH476 — cible goto dans un dossier replié : ses dossiers parents sont dépliés, et le défilement
+  // attend que la carte soit rendue (sinon il viserait l'en-tête du dossier replié).
+  const gotoInCollapsedFolder = useGotoFolderReveal({
+    root, gotoNodeId, gotoSeq, foldersHidden, collapsedFolders: collapsedFolderIds, onCollapsedFoldersChange,
+  })
+  useScrollToNode(containerRef, scrollMemory.blocksGoto ? null : gotoNodeId, gotoSeq, { root, ready: !gotoInCollapsedFolder })
   // GH230 — ancrage `top` : nœud aligné en haut, sans contour.
   useScrollToNode(containerRef, scrollMemory.restoring ? null : anchorNodeId, undefined, { root })
 

@@ -63,3 +63,7 @@ Format :
 ## 2026-11-26 — Périmètre d'une liste validé en abstrait, sans exemple
 - Erreur : GH439, la spec décrivait la liste des exigences d'une version comme « toutes les exigences non terminales du repo à l'état de la version ». L'humain a validé, puis a vu la première release afficher tout le repo (53 lignes dont rien n'avait été livré) et demandé « uniquement celles disponibles dans la release ».
 - Règle : pour une liste « de ce que contient X », mettre dans la spec un exemple chiffré (X livre R1, R2 ; le repo contient aussi R4 → la liste montre R1, R2) et le faire valider avec la décision ; recommander le périmètre le plus étroit qui répond au besoin, pas le plus large.
+
+## 2026-12-04 — Popup qui se recalcule pendant l'action qui change son état
+- Erreur : GH485, la popup « Publier » comparait son état d'ouverture à l'état relu toutes les 3 s, y compris pendant la publication elle-même (commit, branche éphémère) : « L'état a changé » et l'encadré « branche hors intégration » apparaissaient pendant « Publication… » alors que la publication réussissait.
+- Règle : pendant une action qui modifie l'état affiché, figer le contenu de la popup à la confirmation et ne faire la vérification d'état qu'avant la confirmation. Le test retient la requête au milieu de l'action et observe le DOM à chaque mutation, pas seulement l'état final.

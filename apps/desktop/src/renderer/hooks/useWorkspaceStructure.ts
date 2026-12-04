@@ -3,12 +3,15 @@ import { useTranslation } from 'react-i18next'
 import { api } from '../api'
 import type { ProjectSchema, WorkspaceTreeNode, DiamondConflict } from '@polenta/types'
 import { flattenSystemNodes } from '@polenta/types'
+import { workspaceErrorMessage } from '../lib/workspaceErrorMessage'
 
 export interface WorkspaceStructure {
   /** True once we know whether `workspaceDir` is a recognized flat workspace. */
   isReady: boolean
   isLoading: boolean
   error: string | null
+  /** GH482 — `error` is a failed clone/fetch of a dependency: retrying (`refetchTree`) may succeed. */
+  retryable: boolean
   /** Diamond conflicts to resolve before the tree can be built, if any. */
   conflicts: DiamondConflict[] | null
   /** Top-level nodes to render (empty while detection is still in flight or the directory is unrecognized). */
@@ -54,8 +57,7 @@ export function useWorkspaceStructure(workspaceDir: string, repoPath: string): W
   const treeError =
     isUnknown ? t('workspace.unknownDirectory')
     : openResult?.status === 'not-a-workspace' ? t('workspace.notAWorkspace')
-    : openResult?.status === 'parse-error' && openResult.remoteAccess ? openResult.error
-    : openResult?.status === 'parse-error' ? `Erreur de parsing dans "${openResult.repoName}" : ${openResult.error}`
+    : openResult?.status === 'parse-error' ? workspaceErrorMessage(openResult, t)
     : null
 
   // Only compute the node list once detection has actually resolved — avoids
@@ -104,6 +106,7 @@ export function useWorkspaceStructure(workspaceDir: string, repoPath: string): W
     isReady: !isDetecting,
     isLoading,
     error: treeError,
+    retryable: openResult?.status === 'parse-error' && !!openResult.fetchFailed,
     conflicts: openResult?.status === 'diamond-conflict' ? openResult.conflicts : null,
     tree,
     flatNodes,

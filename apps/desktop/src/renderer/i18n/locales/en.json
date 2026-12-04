@@ -715,6 +715,8 @@
       "descriptionPlaceholder": "Optional description",
       "schemaLoadingRetry": "Some repos in the workspace are still loading — try again in a moment to guarantee prefix validation.",
       "parseError": "Parse error in \"{{repoName}}\": {{error}}",
+      "fetchFailed": "Could not retrieve \"{{repoName}}\": {{error}}",
+      "retry": "Retry",
       "moveElementCascadePartialFailure": "The element was moved, but {{count}} requirement(s)/test(s) referencing it could not be updated — check the console for details.",
       "moveElementStale": "This element changed before the move completed — please try dragging it again.",
       "nameAlreadyUsed": "This name is already used in this repo or workspace.",

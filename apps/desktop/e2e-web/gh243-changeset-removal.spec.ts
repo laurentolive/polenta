@@ -60,7 +60,7 @@ test('GH243-E4 — plus d’entrée Changesets ; modifications locales dans le p
   const p = s.page
   await expect(p.getByRole('button', { name: 'Changesets', exact: true })).toHaveCount(0)
   // E1 laisse des modifications non publiées : l'entrée « Modifications locales » est affichée.
-  await s.openView('Version')
+  await s.openView('Modifications')
   const local = p.getByTestId('version-local-entry')
   await expect(local).toBeVisible()
   await local.click()

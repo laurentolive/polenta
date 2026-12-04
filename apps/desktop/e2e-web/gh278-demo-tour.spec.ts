@@ -20,9 +20,7 @@ async function navigate(p: Page, url: string) {
 
 test('E1 — tutoriel 9 : versions du produit, backlog, page de la 2.0', async () => {
   const p = s.page
-  await s.openView('Version')
-  // Le panneau s'ouvre sur la version produit (GH289) ; le bouton du même nom est l'en-tête.
-  await p.getByRole('button', { name: 'Version produit', exact: true }).first().click()
+  await s.openView('Versions produit')
   const panel = p.getByTestId('product-versions-panel')
   for (const id of ['LLV-0001', 'LLV-0002']) await expect(panel.getByTestId(`version-row-${id}`)).toBeVisible()
   // L'abandonnée n'apparaît qu'à la demande, comme le dit le tutoriel 9.

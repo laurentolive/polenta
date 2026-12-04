@@ -24,7 +24,7 @@ test('GH145-1 — énoncé modifié : avant barré, après surligné', async () 
 
   await s.page.reload()
   await s.page.waitForLoadState('networkidle')
-  await s.openView('Version')
+  await s.openView('Modifications')
   await s.page.getByTestId('version-local-entry').click()
   const row = s.page.locator('div.border-b').filter({ has: s.page.getByRole('button', { name: target.id, exact: true }) }).first()
   const diff = row.getByTestId('statement-diff')

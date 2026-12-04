@@ -47,7 +47,7 @@ const entry = () => s.page.getByTestId('version-revalidation-entry')
 const rows = () => s.page.getByRole('checkbox', { name: /^Sélectionner / })
 
 test('N14 — entrée « Impact à vérifier (N) », non sélectionnée d\'office, liste et éléments liés', async () => {
-  await s.openView('Version')
+  await s.openView('Versions produit')
   await expect(entry()).toBeVisible()
   await expect(entry()).toContainText(`${flagged.length}`)
   // Pas d'auto-sélection : la page n'affiche pas la liste tant qu'on n'a pas cliqué.

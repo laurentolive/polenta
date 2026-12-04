@@ -217,7 +217,7 @@ async function expectRestored(expected: Visible) {
 const tabs = () => s.page.getByTestId('tab')
 
 test('E12 — backlog : position reprise au retour sur l’onglet, sans peindre le haut', async () => {
-  await s.openView('Version')
+  await s.openView('Versions produit')
   await openBacklog()
   const p = await scrollBacklog(0.7)
   expect(p.node).not.toBe(backlogIds[0])
@@ -242,13 +242,13 @@ test('E12 — backlog : position reprise par Précédent, sans peindre le haut',
 })
 
 test('E12 — backlog : position reprise par la barre d’activité, sans peindre le haut', async () => {
-  await s.openView('Version')
+  await s.openView('Versions produit')
   await openBacklog()
   const p = await scrollBacklog(0.8)
   await s.openView('Exigences')
   await expect.poll(() => new URL(s.page.url()).pathname).not.toContain('/versions/backlog')
   await startSampling()
-  await s.openView('Version')
+  await s.openView('Versions produit')
   await expect.poll(() => new URL(s.page.url()).pathname).toContain('/versions/backlog')
   await expectRestored(p)
 })

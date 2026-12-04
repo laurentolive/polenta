@@ -66,10 +66,10 @@ test('E1/E2 — reclic sur le bouton actif : repli puis dépli, sans navigation,
 test('E3 — replié, clic sur un autre panneau : navigation et dépli', async () => {
   await button(s.page, 'Exigences').click()
   await expect(sidebar()).toBeHidden()
-  await button(s.page, 'Version').click()
-  await s.page.waitForURL(/\/versions/) // GH289 — vue par défaut : version produit
+  await button(s.page, 'Modifications').click()
+  await s.page.waitForURL(/\/graph/) // GH480 — vue par défaut de Modifications : graphe des versions
   await expect(sidebar()).toBeVisible()
-  await expect(button(s.page, 'Version')).toHaveAttribute('aria-expanded', 'true')
+  await expect(button(s.page, 'Modifications')).toHaveAttribute('aria-expanded', 'true')
 })
 
 test('E4/E7 — Ctrl+B bascule, l\'état replié survit au rechargement', async () => {

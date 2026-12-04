@@ -22,13 +22,19 @@ describe('applyOrder', () => {
   it('U1 — sans préférence, ordre par défaut', () => {
     expect(applyOrder(DEFAULTS, null)).toEqual(DEFAULTS)
   })
-  it('U2 — panneaux absents de la préférence ajoutés en fin', () => {
+  it('U2 — panneaux absents de la préférence insérés juste avant leur successeur par défaut', () => {
     expect(applyOrder(DEFAULTS, { order: ['parameters', 'account', 'project'], hidden: [] }))
-      .toEqual(['parameters', 'account', 'project', 'dashboard', 'requirements', 'version'])
+      .toEqual(['dashboard', 'requirements', 'version', 'parameters', 'account', 'project'])
   })
   it('U3 — ids inconnus ignorés', () => {
-    expect(applyOrder(DEFAULTS, { order: ['foo' as Panel, 'version'], hidden: [] })[0]).toBe('version')
+    expect(applyOrder(DEFAULTS, { order: ['foo' as Panel, 'version'], hidden: [] })).not.toContain('foo')
     expect(applyOrder(DEFAULTS, { order: ['foo' as Panel], hidden: [] })).toEqual(DEFAULTS)
+  })
+    it('GH480 — Versions produit absent du rangement enregistré : placé juste avant Modifications, ordre conservé', () => {
+    const defaults: Panel[] = ['account', 'project', 'search', 'versions', 'version']
+    const result = applyOrder(defaults, { order: ['search', 'version', 'account', 'project'], hidden: [] })
+    expect(result.indexOf('versions') + 1).toBe(result.indexOf('version'))
+    expect(result.slice(0, 4)).toEqual(['search', 'versions', 'version', 'account'])
   })
 })
 

@@ -9,7 +9,7 @@ const s = setupSession()
 
 const KEY = 'polenta.activityBarLayout'
 const DEFAULT_TITLES = [
-  'Compte', 'Projet', 'Suivi', 'Exigences', 'Tests', 'Campagnes', 'Issues', 'Validation', 'Paramètres', 'Recherche', 'Version',
+  'Compte', 'Projet', 'Suivi', 'Exigences', 'Tests', 'Campagnes', 'Issues', 'Validation', 'Paramètres', 'Recherche', 'Versions produit', 'Modifications',
 ]
 
 function button(page: Page, title: string) {
@@ -48,8 +48,8 @@ test.beforeEach(async () => {
 
 test('E1 — drag & drop : Version avant Suivi, persistant', async () => {
   await expect.poll(() => titles(s.page)).toEqual(DEFAULT_TITLES)
-  await dragBefore(s.page, 'Version', 'Suivi')
-  const expected = ['Compte', 'Projet', 'Version', 'Suivi', 'Exigences', 'Tests', 'Campagnes', 'Issues', 'Validation', 'Paramètres', 'Recherche']
+  await dragBefore(s.page, 'Modifications', 'Suivi')
+  const expected = ['Compte', 'Projet', 'Modifications', 'Suivi', 'Exigences', 'Tests', 'Campagnes', 'Issues', 'Validation', 'Paramètres', 'Recherche', 'Versions produit']
   await expect.poll(() => titles(s.page)).toEqual(expected)
   await s.page.reload()
   await expect.poll(() => titles(s.page)).toEqual(expected)
@@ -85,7 +85,7 @@ test('E4 — Compte et Projet non masquables', async () => {
 })
 
 test('E5 — réinitialiser la disposition', async () => {
-  await dragBefore(s.page, 'Version', 'Suivi')
+  await dragBefore(s.page, 'Modifications', 'Suivi')
   await openMenu(s.page, 'Tests')
   await s.page.getByRole('menuitem', { name: 'Masquer « Tests »' }).click()
   await expect.poll(() => titles(s.page)).not.toEqual(DEFAULT_TITLES)
@@ -112,16 +112,16 @@ test('L2 — masquer le panneau actif laisse la vue affichée', async () => {
 })
 
 test('L3 — dépôt à la position d\'origine : aucun changement', async () => {
-  await button(s.page, 'Version').dragTo(button(s.page, 'Version'))
+  await button(s.page, 'Modifications').dragTo(button(s.page, 'Modifications'))
   expect(await storedLayout(s.page)).toBeNull()
   await expect.poll(() => titles(s.page)).toEqual(DEFAULT_TITLES)
 })
 
 test('L5 — clic extérieur et Échap ferment le menu sans rien changer', async () => {
-  await openMenu(s.page, 'Version')
+  await openMenu(s.page, 'Modifications')
   await s.page.keyboard.press('Escape')
   await expect(s.page.getByRole('menu')).toHaveCount(0)
-  await openMenu(s.page, 'Version')
+  await openMenu(s.page, 'Modifications')
   await s.page.mouse.click(600, 300)
   await expect(s.page.getByRole('menu')).toHaveCount(0)
   expect(await storedLayout(s.page)).toBeNull()
@@ -135,7 +135,7 @@ test('L6 — préférence corrompue : disposition par défaut', async () => {
 })
 
 test('E7/L1 — préférence commune aux projets ; bouton grisé déplaçable', async () => {
-  await dragBefore(s.page, 'Version', 'Suivi')
+  await dragBefore(s.page, 'Modifications', 'Suivi')
   const ordered = await titles(s.page)
   await s.cloneAndOpen('demo-ll800-produit', 'gh56-second')
   await expect.poll(() => titles(s.page)).toEqual(ordered)

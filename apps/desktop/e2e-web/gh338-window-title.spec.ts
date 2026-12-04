@@ -25,7 +25,7 @@ test('W1 — rechargement (= démarrage) hors panneau Projet : version, projet e
 
 test('W2 — changement de panneau sans passer par « Projet » : le titre reste celui du projet', async () => {
   await s.openView('Suivi')
-  await s.openView('Version')
+  await s.openView('Modifications')
   await expect(s.page).toHaveTitle(new RegExp(` — ${escape(s.project.localPath)}$`))
 })
 

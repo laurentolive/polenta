@@ -29,6 +29,7 @@ import { WORKSPACE_LINK_QUERY_KEYS } from '../hooks/useWorkspaceLinks'
 import { normRepoPath } from '../components/system/linkUtils'
 import { useTreeState, treeUpdateObjectId, treeFindNode, treeFindByObjectId } from '../hooks/useTreeState'
 import { useVersioning } from './VersioningContext'
+import { useOptionalTabs } from './TabsContext'
 import { isEditableTarget } from '../lib/editableTarget'
 import type { TypeTreeNode, ObjectTypeDefinition, ObjectCategory, SystemNode, LinkTypeDefinition, TestCase } from '@polenta/types'
 import type { UpdateTestCaseDto } from '@polenta/zod-schemas'
@@ -292,6 +293,14 @@ export interface SystemViewState {
 }
 
 // ── Context ───────────────────────────────────────────────────────────────────
+
+/** GH479 — filtre de l'arbre latéral d'un onglet. */
+interface TabFilter {
+  visible: boolean
+  text: string
+  options: FilterOptions
+}
+const NO_TAB_FILTER: TabFilter = { visible: false, text: '', options: { caseSensitive: false, wholeWord: false, regex: false } }
 
 const SystemViewContext = createContext<SystemViewState | null>(null)
 
@@ -719,15 +728,25 @@ export function SystemViewProvider({ children, currentProjectId }: ProviderProps
   }, [effectiveType, effectiveNodeId, effectiveTypeId, repoPath, project?.workspaceDir, qc])
 
   // ── Filter ─────────────────────────────────────────────────────────────────
-  const [filterVisible, setFilterVisible] = useState(false)
-  const [filter, setFilter] = useState('')
+  // GH479 — un filtre par onglet : tous les onglets partagent ce fournisseur (un onglet n'est
+  // qu'une URL), un état unique filtrait aussi les autres onglets. Rangé sous l'onglet actif,
+  // retrouvé en y revenant ; sans TabsProvider (tests), une seule entrée.
+  const activeTabId = useOptionalTabs()?.activeTabId ?? ''
+  const [filtersByTab, setFiltersByTab] = useState<Record<string, TabFilter>>({})
+  const tabFilter = filtersByTab[activeTabId] ?? NO_TAB_FILTER
+  const { visible: filterVisible, text: filter, options: filterOptions } = tabFilter
+  const updateTabFilter = useCallback((patch: Partial<TabFilter>) => {
+    setFiltersByTab(prev => {
+      const current = prev[activeTabId] ?? NO_TAB_FILTER
+      if ((Object.keys(patch) as (keyof TabFilter)[]).every(k => current[k] === patch[k])) return prev
+      return { ...prev, [activeTabId]: { ...current, ...patch } }
+    })
+  }, [activeTabId])
+  const setFilterVisible = useCallback((visible: boolean) => updateTabFilter({ visible }), [updateTabFilter])
+  const setFilter = useCallback((text: string) => updateTabFilter({ text }), [updateTabFilter])
+  const setFilterOptions = useCallback((options: FilterOptions) => updateTabFilter({ options }), [updateTabFilter])
   // GH463 — voir `filtersResetSeq`.
   const [filtersResetSeq, setFiltersResetSeq] = useState(0)
-  const [filterOptions, setFilterOptions] = useState<FilterOptions>({
-    caseSensitive: false,
-    wholeWord: false,
-    regex: false,
-  })
 
   // ── ID generator ───────────────────────────────────────────────────────────
   const idCounterRef = useRef(0)
@@ -1010,7 +1029,7 @@ export function SystemViewProvider({ children, currentProjectId }: ProviderProps
     } catch (err) {
       console.error('[SystemView] Erreur création objet immédiate:', err)
     }
-  }, [effectiveType, repoPath, effectiveNodeId, effectiveTypeId, setRoot, qc, requestGoto])
+  }, [effectiveType, repoPath, effectiveNodeId, effectiveTypeId, setRoot, qc, requestGoto, setFilter])
 
   // ── Keyboard shortcuts ─────────────────────────────────────────────────────
   useEffect(() => {
@@ -1037,7 +1056,7 @@ export function SystemViewProvider({ children, currentProjectId }: ProviderProps
     }
     window.addEventListener('keydown', handler)
     return () => window.removeEventListener('keydown', handler)
-  }, [undo, redo, isTreeDirty, save, filterVisible, readOnly])
+  }, [undo, redo, isTreeDirty, save, filterVisible, readOnly, setFilter, setFilterVisible])
 
   const value: SystemViewState = {
     currentProjectId,

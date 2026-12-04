@@ -96,6 +96,9 @@ ici en un seul, chaque entrée étant une paire (`SystemNode`, type).
   - Les éléments non visibles ne peuvent pas être sélectionnés.
   - La vue document n'affiche que les résultats filtrés.
 - **État vide** : si aucun élément ne correspond, afficher `Aucun élément`.
+- **Propre à l'onglet** (GH479) : texte et options du filtre appartiennent à l'onglet où ils ont été
+  saisis ; les autres onglets ne sont pas filtrés, et l'onglet retrouve son filtre quand on y
+  revient. Non persisté (un onglet rouvert ou glissé dans une autre fenêtre repart sans filtre).
 
 ### Filtre par colonne (vue Tableau — T51 ; toutes les grilles — GH389)
 
@@ -125,7 +128,8 @@ lien) et se combine en ET avec les filtres propres à l'écran.
   le texte. La touche est consommée par le popover (GH33) : elle ne ferme pas une modale
   qui héberge la vue (sélecteur de tests d'une campagne).
 - État local à la vue Tableau, non persisté : réinitialisé au changement de
-  composant/type, ou à la fermeture du projet. Un filtre sur une colonne masquée
+  composant/type, au changement d'onglet (GH479 : deux onglets sur le même type ne partagent pas
+  leurs filtres de colonne ; vaut pour toutes les grilles), ou à la fermeture du projet. Un filtre sur une colonne masquée
   (via la configuration des colonnes visibles) est oublié.
 - Non disponible dans la vue Document — celle-ci ne conserve que le filtre global.
 

@@ -434,6 +434,12 @@ sélectionnées. L'historique GH77 reste dans la section repliée des éditeurs.
 
 - Tableau : une ligne par élément, une colonne par champ visible.
 - Les dossiers sont des **lignes de groupe collapsables**.
+- **Tout déplier / tout replier (GH478)** : bouton à bascule dans l'en-tête de la colonne des
+  chevrons. Au moins un dossier replié (même imbriqué) → « Tout déplier » (plus rien de replié) ;
+  sinon « Tout replier » (tous les dossiers non vides, à tous les niveaux). Enregistré comme un
+  repli à la main (`collapsedFoldersExcel`). Absent sans dossier non vide, en liste plate (titres
+  masqués) et sans colonne d'action (mode sélection du sélecteur de tests). Arbre latéral non
+  concerné (état propre).
 - **Titres de dossiers masquables (T162)** : la case « Afficher les titres des dossiers » du
   panneau ⚙️ (onglet Tableau) retire toutes les lignes de groupe. Les éléments s'affichent
   alors en **liste plate** dans l'ordre de l'arbre, l'état collapsé/déplié des dossiers étant
@@ -574,6 +580,8 @@ sélectionnées. L'historique GH77 reste dans la section repliée des éditeurs.
   à la suite, sans titre intercalé, l'état collapsé/déplié étant ignoré. Le préfixe de
   numérotation de section reste affiché sur chaque carte. Réglage indépendant de celui de la
   vue Tableau.
+- **Tout déplier / tout replier (GH478)** : même bouton à bascule que la vue Tableau, dans la barre
+  d'outils, sur l'état propre du Document (`collapsedFoldersWord`) ; absent titres masqués.
 - Édition inline : clic sur un champ (curseur `text` au survol).
 - Champs système : lecture seule, visuellement distincts.
 - **Goto depuis l'arbre (T164)** : la carte de l'élément (ou l'en-tête de section pour un

@@ -945,7 +945,9 @@
       "undo": "Annuler (Ctrl+Z)",
       "redo": "Rétablir (Ctrl+Y)",
       "tableView": "Vue tableau",
-      "documentView": "Vue document"
+      "documentView": "Vue document",
+      "expandAll": "Tout déplier",
+      "collapseAll": "Tout replier"
     },
     "editView": {
       "approvedLocked": "Approuvé : le contenu est verrouillé. Changez le statut (réouverture) pour le modifier.",

@@ -2,6 +2,7 @@ import Fastify, { type FastifyInstance, type FastifyReply, type FastifyRequest }
 import fastifyCookie from '@fastify/cookie'
 import fastifyMultipart from '@fastify/multipart'
 import { BRAND } from '../shared/brand'
+import { CSP_ENFORCED, INFO_PAGE_CSP, cspForPath, serializeCsp } from '../shared/csp'
 import { ReleaseCheck } from './release-check'
 import fastifyStatic from '@fastify/static'
 import fastifyWebsocket from '@fastify/websocket'
@@ -46,6 +47,13 @@ function infoPage(message: string, action: { href: string; label: string }): str
     `<title>${escapeHtml(BRAND.productName)}</title>` +
     `<body style="font-family:system-ui,sans-serif;max-width:32rem;margin:4rem auto;padding:0 1rem;line-height:1.5">` +
     `<p>${escapeHtml(message)}</p><p><a href="${escapeHtml(action.href)}">${escapeHtml(action.label)}</a></p></body></html>`
+}
+
+/** GH88 (D8) — en-tête des pages d'information : aucun script, styles inline seulement, appliqué. */
+const INFO_PAGE_POLICY = serializeCsp(INFO_PAGE_CSP)
+
+function sendInfoPage(reply: FastifyReply, code: number, html: string): FastifyReply {
+  return reply.code(code).type('text/html; charset=utf-8').header('Content-Security-Policy', INFO_PAGE_POLICY).send(html)
 }
 
 function sameHost(origin: string, host: string | undefined): boolean {
@@ -139,6 +147,16 @@ export async function buildServer(config: WebConfig, version: string): Promise<B
 
   const cookieOpts = { path: '/', sameSite: 'lax' as const, secure: config.secureCookies }
 
+  // GH88 — CSP de toutes les réponses (politique selon le chemin : application, éditeur draw.io D5).
+  // Une page qui porte déjà sa politique (pages d'information, D8) la garde.
+  app.addHook('onSend', async (req, reply, payload) => {
+    if (!reply.hasHeader('Content-Security-Policy')) {
+      const csp = cspForPath(req.url.split('?')[0], CSP_ENFORCED)
+      void reply.header(csp.name, csp.value)
+    }
+    return payload
+  })
+
   app.setErrorHandler((err, req, reply) => {
     if (err instanceof PoolFullError) {
       return reply.code(503).send({ ok: false, error: { message: err.message } })
@@ -215,7 +233,7 @@ export async function buildServer(config: WebConfig, version: string): Promise<B
         url = await oidc!.authorizationUrl(state, challenge)
       } catch (err) {
         req.log.error({ err: String(err) }, 'découverte OIDC')
-        return reply.code(503).type('text/html; charset=utf-8').send(infoPage(
+        return sendInfoPage(reply, 503, infoPage(
           `Le serveur de connexion (${forgeHost}) est injoignable pour le moment. Réessayez dans quelques instants.`,
           { href: '/auth/login', label: 'Réessayer' }))
       }
@@ -225,16 +243,16 @@ export async function buildServer(config: WebConfig, version: string): Promise<B
 
     app.get<{ Querystring: { code?: string; state?: string; error?: string } }>('/auth/callback', async (req, reply) => {
       const retry = { href: '/auth/login', label: 'Se connecter' }
-      void reply.clearCookie(OIDC_STATE_COOKIE, cookieOpts).type('text/html; charset=utf-8')
+      void reply.clearCookie(OIDC_STATE_COOKIE, cookieOpts)
       if (req.query.error) {
-        return reply.code(403).send(infoPage(`Connexion refusée par le serveur (${req.query.error}).`, retry))
+        return sendInfoPage(reply, 403, infoPage(`Connexion refusée par le serveur (${req.query.error}).`, retry))
       }
       const raw = req.cookies[OIDC_STATE_COOKIE]
       const cookieState = raw ? req.unsignCookie(raw) : null
       const state = req.query.state ?? ''
       const pending = cookieState?.valid && cookieState.value === state ? pendingAuth.take(state) : null
       if (!pending || !req.query.code) {
-        return reply.code(400).send(infoPage('Connexion expirée ou lancée depuis un autre navigateur.', retry))
+        return sendInfoPage(reply, 400, infoPage('Connexion expirée ou lancée depuis un autre navigateur.', retry))
       }
       let tokens: Awaited<ReturnType<OidcClient['exchangeCode']>>
       let identity: Awaited<ReturnType<typeof forgejoProvider.resolveIdentity>>
@@ -244,13 +262,13 @@ export async function buildServer(config: WebConfig, version: string): Promise<B
         identity = await forgejoProvider.resolveIdentity(forgeUrl, tokens.accessToken)
       } catch (err) {
         req.log.warn({ err: String(err) }, 'connexion OIDC')
-        return reply.code(502).send(infoPage(
+        return sendInfoPage(reply, 502, infoPage(
           `La connexion n'a pas abouti : le serveur ${forgeHost} n'a pas confirmé votre identité. Réessayez ; si le problème persiste, contactez votre administrateur.`,
           retry))
       }
       const login = identity.login.toLowerCase()
       if (!LOGIN_PATTERN.test(login)) {
-        return reply.code(403).send(infoPage(`Identifiant « ${identity.login} » non pris en charge par ${BRAND.productName} Web.`, retry))
+        return sendInfoPage(reply, 403, infoPage(`Identifiant « ${identity.login} » non pris en charge par ${BRAND.productName} Web.`, retry))
       }
       try {
         const rt = await pool.get(login)
@@ -262,7 +280,7 @@ export async function buildServer(config: WebConfig, version: string): Promise<B
         await rt.container.forgeConfig.refresh().catch(err => req.log.warn({ err: String(err) }, 'configuration d\'équipe'))
       } catch (err) {
         req.log.error({ err: String(err) }, 'ouverture de l\'espace utilisateur')
-        return reply.code(err instanceof PoolFullError ? 503 : 500).send(infoPage(
+        return sendInfoPage(reply, err instanceof PoolFullError ? 503 : 500, infoPage(
           err instanceof PoolFullError ? err.message : 'Votre espace n\'a pas pu être ouvert. Réessayez dans quelques instants.',
           retry))
       }
@@ -281,11 +299,11 @@ export async function buildServer(config: WebConfig, version: string): Promise<B
   })
 
   app.get('/auth/logged-out', async (_req, reply) =>
-    reply.type('text/html; charset=utf-8').send(infoPage('Vous êtes déconnecté.', { href: '/auth/login', label: 'Se reconnecter' })))
+    sendInfoPage(reply, 200, infoPage('Vous êtes déconnecté.', { href: '/auth/login', label: 'Se reconnecter' })))
 
   app.get('/auth/revoked', async (_req, reply) => {
     void reply.clearCookie(SESSION_COOKIE, cookieOpts).clearCookie(CSRF_COOKIE, cookieOpts)
-    return reply.type('text/html; charset=utf-8').send(infoPage(
+    return sendInfoPage(reply, 200, infoPage(
       'Votre accès a été révoqué ou a expiré, reconnectez-vous. Vos modifications non publiées sont conservées.',
       { href: '/auth/login', label: 'Se reconnecter' }))
   })

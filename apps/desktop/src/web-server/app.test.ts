@@ -5,6 +5,7 @@ import * as path from 'path'
 import type { FastifyInstance } from 'fastify'
 import { buildServer, type BuiltServer } from './app'
 import { loadConfig, type WebConfig } from './config'
+import { CSP_ENFORCED, DRAWIO_EDITOR_CSP, INFO_PAGE_CSP, cspForPath, serializeCsp } from '../shared/csp'
 
 let base: string
 let server: BuiltServer
@@ -207,5 +208,52 @@ describe('configuration', () => {
     } finally {
       process.env = saved
     }
+  })
+})
+
+describe('GH88 — Content-Security-Policy', () => {
+  let staticBase: string
+  let staticServer: BuiltServer
+
+  beforeAll(async () => {
+    staticBase = await fsP.mkdtemp(path.join(os.tmpdir(), 'polenta-web-csp-'))
+    const web = path.join(staticBase, 'web')
+    await fsP.mkdir(path.join(web, 'assets'), { recursive: true })
+    await fsP.mkdir(path.join(web, 'drawio-editor'), { recursive: true })
+    await fsP.writeFile(path.join(web, 'web.html'), '<!doctype html><title>x</title>')
+    await fsP.writeFile(path.join(web, 'assets', 'index-abc.js'), 'export {}')
+    await fsP.writeFile(path.join(web, 'drawio-editor', 'index.html'), '<!doctype html><title>draw.io</title>')
+    staticServer = await buildServer({ ...config(path.join(staticBase, 'data')), staticDir: web }, '9.9.9')
+  })
+
+  afterAll(async () => {
+    await staticServer.app.close()
+    await fsP.rm(staticBase, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 })
+  })
+
+  it('U8/AC1 — page, fallback SPA, asset et API : politique de l’application', async () => {
+    const { name, value } = cspForPath('/', CSP_ENFORCED)
+    for (const url of ['/', '/dashboard?x=1', '/assets/index-abc.js', '/healthz']) {
+      const res = await staticServer.app.inject({ method: 'GET', url })
+      expect(res.statusCode, url).toBe(200)
+      expect(res.headers[name.toLowerCase()], url).toBe(value)
+      expect(value).toContain("script-src 'self';")
+      expect(value).not.toContain('unsafe-eval')
+    }
+  })
+
+  it('U8/AC7 — éditeur draw.io : sa propre politique', async () => {
+    const res = await staticServer.app.inject({ method: 'GET', url: '/drawio-editor/index.html?embed=1' })
+    expect(res.statusCode).toBe(200)
+    const { name } = cspForPath('/', CSP_ENFORCED)
+    expect(res.headers[name.toLowerCase()]).toBe(serializeCsp(DRAWIO_EDITOR_CSP))
+  })
+
+  it('U9/AC12 — page d’information : politique dédiée, appliquée, non réécrite', async () => {
+    const res = await staticServer.app.inject({ method: 'GET', url: '/auth/logged-out' })
+    expect(res.statusCode).toBe(200)
+    expect(res.headers['content-type']).toContain('text/html')
+    expect(res.headers['content-security-policy']).toBe(serializeCsp(INFO_PAGE_CSP))
+    expect(res.headers['content-security-policy-report-only']).toBeUndefined()
   })
 })

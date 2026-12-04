@@ -93,6 +93,7 @@ apps/desktop/
 | Cookies | `polenta_sid` signé, `HttpOnly`, `SameSite=Lax`, `Secure` si l'URL publique est en https ; `polenta_csrf` lisible par le bridge. |
 | Fichiers | Upload multipart plafonné (`POLENTA_WEB_MAX_UPLOAD_MB`), extensions du desktop, purge > 24 h ; un téléchargement n'est servi qu'à son propriétaire, supprimé après envoi ou après 1 h. |
 | Statique | Un chemin avec extension absent du build répond 404 (pas de repli sur `web.html`). |
+| CSP (GH88) | En-tête `Content-Security-Policy` sur toutes les réponses (hook `onSend`, `cspForPath`) : politique de l'application (`src/shared/csp.ts`, sans `unsafe-eval`, + `frame-ancestors 'self'`) ; `/drawio-editor/` reçoit sa propre politique (`unsafe-eval` et scripts inline exigés par le bundle draw.io, limités à ce chemin) ; les pages d'information (déconnexion, révocation, erreurs de connexion, `sendInfoPage`) ont une politique sans script, posée par la route. `pnpm dev:web` : même politique en `Report-Only`. Les e2e (`setupSession`) relèvent les événements `securitypolicyviolation` de chaque test, frames comprises, et le font échouer en cas de violation. |
 
 ## 5. Authentification et sessions
 

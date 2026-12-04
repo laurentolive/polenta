@@ -1,5 +1,5 @@
 import * as path from 'path'
-import { app, webContents } from 'electron'
+import { app, session, webContents } from 'electron'
 import { createContainer } from './container'
 import { initGitHome } from './git/git-config'
 import { registerHandlers } from './ipc/index'
@@ -12,6 +12,8 @@ import { closeAll } from './git/process-registry'
 import { closeAskpassServer } from './git/askpass'
 import { INVITE_SCHEME, inviteFromArgv, parseInviteLink, setPendingInvite, type InviteLink } from './host/invite-link'
 import { BRAND } from '../shared/brand'
+import { CSP_ENFORCED } from '../shared/csp'
+import { installRendererCsp } from './host/renderer-csp'
 import { initAppZoom } from './host/app-zoom'
 import { createAppWindow, lastFocusedAppWindow, prepareForcedQuit, releaseStartupInviteWindow, restoreOrCreateWindows } from './host/app-windows'
 
@@ -67,6 +69,12 @@ if (!primaryInstance) {
 
 app.whenReady().then(() => {
   if (!primaryInstance) return   // seconde instance : le lien a été transmis à la première
+  // GH88 — CSP des fenêtres du renderer, posée avant la première fenêtre.
+  installRendererCsp(session.defaultSession, {
+    rendererRoot: path.join(__dirname, '../renderer'),
+    devUrl: process.env['ELECTRON_RENDERER_URL'],
+    enforced: CSP_ENFORCED,
+  })
   const host = createElectronHostContext()
   const container = createContainer(host, electronPrintRenderer)
   // GH337 P3 — config git de Polenta dans userData, identité du compte connecté (terminal, auteur git).

@@ -1,6 +1,7 @@
 import * as http from 'http'
 
 import { SSO_CALLBACK_PATH, SsoLoginError } from './forgejo-sso'
+import { INFO_PAGE_CSP, serializeCsp } from '../../../shared/csp'
 
 /**
  * GH51 — serveur de retour de la connexion au navigateur (C10) : écoute sur `127.0.0.1` uniquement,
@@ -55,7 +56,8 @@ export function startLoopbackCallback(opts: LoopbackOptions): Promise<LoopbackCa
       return
     }
     settled = true
-    res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' })
+    // GH88 (D8) — page sans script : politique « page d'information », appliquée.
+    res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Content-Security-Policy': serializeCsp(INFO_PAGE_CSP) })
     res.end(DONE_PAGE)
     // Le navigateur garde la connexion ouverte (keep-alive) : elle est fermée une fois la page envoyée.
     res.once('finish', () => server.closeIdleConnections())

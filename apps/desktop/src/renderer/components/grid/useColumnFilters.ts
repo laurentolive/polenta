@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { activeColumnFilters, purgeColumnFilters, type ColumnFilter, type ColumnFilters } from './columnFilters'
+import { useOptionalTabs } from '../../contexts/TabsContext'
 
 export interface ColumnFilterPopoverState {
   column: string
@@ -20,6 +21,8 @@ const NO_FILTERS: ColumnFilters = {}
  * disparaît, entièrement remis à zéro quand `resetKey` change (autre type, autre repo).
  * GH400 — `controlled` : l'état appartient à l'écran, qui le remet lui-même à zéro (`resetKey`
  * ignoré) ; l'oubli d'une colonne disparue reste appliqué.
+ * GH479 — remis à zéro aussi au changement d'onglet : deux onglets sur la même page gardent la
+ * même instance de grille, ses filtres s'appliquaient à l'autre onglet.
  */
 export function useColumnFilters(visibleKeys: readonly string[], resetKey?: string, controlled?: ControlledColumnFilters) {
   const [localFilters, setLocalFilters] = useState<ColumnFilters>(NO_FILTERS)
@@ -52,10 +55,11 @@ export function useColumnFilters(visibleKeys: readonly string[], resetKey?: stri
 
   // Pas de nouvel objet si rien n'est filtré : au montage, aucun rendu supplémentaire de la grille.
   const isControlled = !!controlled
+  const tabId = useOptionalTabs()?.activeTabId
   useEffect(() => {
     if (!isControlled) setLocalFilters(prev => (Object.keys(prev).length === 0 ? prev : NO_FILTERS))
     setPopover(null)
-  }, [resetKey, isControlled])
+  }, [resetKey, tabId, isControlled])
 
   // Clic hors du popover et de l'icône : fermeture.
   useEffect(() => {

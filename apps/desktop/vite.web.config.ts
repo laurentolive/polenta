@@ -5,6 +5,7 @@ import { resolve } from 'path'
 import { cpSync, existsSync } from 'fs'
 import { loadBrand } from './scripts/brand'
 import { brandPlugin } from './scripts/vite-brand-plugin'
+import { cspDevHeaderPlugin } from './scripts/vite-csp-plugin'
 import { appVersion } from './scripts/app-version'
 
 /**
@@ -77,6 +78,7 @@ export default defineConfig(({ command }) => ({
     brandPlugin(brand),
     webHtmlFallback(),
     drawioEditorCopy(),
+    cspDevHeaderPlugin(), // GH88 — CSP en Report-Only sur le serveur de dev (D7)
   ],
   resolve: {
     alias: {

@@ -55,6 +55,18 @@ Local git working tree (clone du remote)
 > ne dépend plus d'Electron : ce qui touche au poste passe par `HostContext`, `PlatformHost` et
 > `PrintRenderer` (`main/host/`), et les handlers s'enregistrent dans un `HandlerRegistry`.
 
+> **Content-Security-Policy du renderer (GH88)** : politiques définies dans un seul module,
+> `src/shared/csp.ts` (`APP_CSP`, `DRAWIO_EDITOR_CSP`, `INFO_PAGE_CSP`, phase `CSP_ENFORCED`).
+> `script-src 'self'` sans `unsafe-eval` ni `unsafe-inline` ; `style-src 'self' 'unsafe-inline'`
+> (styles inline du richtext, de vega et de React) ; `img-src 'self' data: blob:` (pas d'image
+> distante) ; `connect-src 'self' ws: wss:`. Desktop : en-tête posé par
+> `main/host/renderer-csp.ts` (`session.webRequest.onHeadersReceived`, documents du renderer en
+> `file://` comme sur le serveur de dev) et meta insérée dans `index.html` au build
+> (`scripts/vite-csp-plugin.ts`) ; toujours `Report-Only` en `pnpm dev` (preamble Fast Refresh de
+> Vite). La page de retour OAuth loopback (GH51) porte la politique « page d'information » (aucun
+> script). Un nouveau code ou une nouvelle bibliothèque qui a besoin d'`eval`, d'un script inline ou
+> d'une ressource distante est bloqué : le signaler plutôt qu'élargir la politique.
+
 ---
 
 ## 2. Structure du monorepo

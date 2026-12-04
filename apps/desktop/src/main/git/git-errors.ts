@@ -25,9 +25,19 @@ export class GitError extends Error {
   ) {
     super(kind === 'timeout'
       ? `le serveur Git n'a pas répondu dans le délai imparti (opération : ${operationOf(args)})`
-      : `git ${args.filter(a => !a.startsWith('-c')).slice(0, 3).join(' ')} : ${firstLines(stderr) || `code ${exitCode}`}`)
+      : `git ${withoutConfig(args).slice(0, 3).join(' ')} : ${firstLines(stderr) || `code ${exitCode}`}`)
     this.name = 'GitError'
   }
+}
+
+/** GH482 — arguments sans les paires `-c clé=valeur` (proxy, CA…) : ni bruit ni valeur de config dans le message. */
+function withoutConfig(args: readonly string[]): string[] {
+  const out: string[] = []
+  for (let i = 0; i < args.length; i++) {
+    if (args[i] === '-c') { i++; continue }
+    out.push(args[i])
+  }
+  return out
 }
 
 /** Sous-commande git d'une liste d'arguments (`-c clé=valeur` ignoré) : `fetch`, `ls-remote`… */
@@ -50,8 +60,9 @@ export class MergeConflictError extends GitError {
   }
 }
 
+/** Premières lignes utiles du stderr ; « Cloning into '<chemin local>'... » (GH482) n'explique rien. */
 function firstLines(s: string): string {
-  return s.split(/\r?\n/).filter(l => l.trim()).slice(0, 4).join(' | ')
+  return s.split(/\r?\n/).filter(l => l.trim() && !/^Cloning into /.test(l)).slice(0, 4).join(' | ')
 }
 
 const RULES: [GitErrorKind, RegExp][] = [

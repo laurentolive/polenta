@@ -5,6 +5,7 @@ import { useTranslation } from 'react-i18next'
 import { ChevronDown, ChevronRight, FileText, Folder, FolderGit2, GitFork, AlertTriangle, RefreshCw, Pencil, Plus, ShieldCheck, Trash2 } from 'lucide-react'
 import { api } from '../../api'
 import { useWorkspaceStructure } from '../../hooks/useWorkspaceStructure'
+import { workspaceErrorMessage } from '../../lib/workspaceErrorMessage'
 import {
   addDependency, addInterfaceImplementation, ensureWorkspaceInitialized, MountNameConflictError,
   updateInterfaceRoles, removeDependency, renameDependency, reorderDependencies, moveDependencyToParent,
@@ -1005,7 +1006,7 @@ export function StructureTab({ workspaceDir, repoPath, projectId }: Props) {
   const qc = useQueryClient()
   const navigate = useNavigate()
   const {
-    isLoading, error, conflicts, tree, flatNodes, schemasByRepoPath, allPrefixes, allSchemasLoaded, refetchTree,
+    isLoading, error, retryable, conflicts, tree, flatNodes, schemasByRepoPath, allPrefixes, allSchemasLoaded, refetchTree,
   } = useWorkspaceStructure(workspaceDir, repoPath)
 
   const [selection, setSelection] = useState<Selection | null>(null)
@@ -1275,7 +1276,7 @@ export function StructureTab({ workspaceDir, repoPath, projectId }: Props) {
       } else if (result.status === 'diamond-conflict') {
         setLocalConflicts(result.conflicts)
       } else if (result.status === 'parse-error') {
-        setSaveError((result.remoteAccess ? result.error : t('schema.structureTab.parseError', { repoName: result.repoName, error: result.error })))
+        setSaveError(workspaceErrorMessage(result, t))
       }
     } catch (err) {
       setSaveError(err instanceof Error ? err.message : String(err))
@@ -1324,7 +1325,7 @@ export function StructureTab({ workspaceDir, repoPath, projectId }: Props) {
       } else if (result.status === 'diamond-conflict') {
         setLocalConflicts(result.conflicts)
       } else if (result.status === 'parse-error') {
-        setSaveError((result.remoteAccess ? result.error : t('schema.structureTab.parseError', { repoName: result.repoName, error: result.error })))
+        setSaveError(workspaceErrorMessage(result, t))
       }
     } catch (err) {
       setSaveError(err instanceof Error ? err.message : String(err))
@@ -1697,7 +1698,7 @@ export function StructureTab({ workspaceDir, repoPath, projectId }: Props) {
         setPendingDependency(null)
         setLocalConflicts(result.conflicts)
       } else if (result.status === 'parse-error') {
-        setAddDependencyError((result.remoteAccess ? result.error : t('schema.structureTab.parseError', { repoName: result.repoName, error: result.error })))
+        setAddDependencyError(workspaceErrorMessage(result, t))
       } else {
         // Unreachable in practice: ensureWorkspaceInitialized() just above guarantees the
         // workspace marker exists, which is the only way rebuildTree returns 'not-a-workspace'.
@@ -1806,7 +1807,7 @@ export function StructureTab({ workspaceDir, repoPath, projectId }: Props) {
             setEditingDependency(null)
             setLocalConflicts(renameResult.conflicts)
           } else if (renameResult.status === 'parse-error') {
-            setEditDependencyError((renameResult.remoteAccess ? renameResult.error : t('schema.structureTab.parseError', { repoName: renameResult.repoName, error: renameResult.error })))
+            setEditDependencyError(workspaceErrorMessage(renameResult, t))
           } else {
             setEditDependencyError(t('schema.structureTab.notAWorkspace'))
           }
@@ -1827,7 +1828,7 @@ export function StructureTab({ workspaceDir, repoPath, projectId }: Props) {
           setEditingDependency(null)
           setLocalConflicts(result.conflicts)
         } else if (result.status === 'parse-error') {
-          setEditDependencyError((result.remoteAccess ? result.error : t('schema.structureTab.parseError', { repoName: result.repoName, error: result.error })))
+          setEditDependencyError(workspaceErrorMessage(result, t))
         } else {
           setEditDependencyError(t('schema.structureTab.notAWorkspace'))
         }
@@ -1915,7 +1916,7 @@ export function StructureTab({ workspaceDir, repoPath, projectId }: Props) {
         setRemovingDependency(null)
         setLocalConflicts(result.conflicts)
       } else if (result.status === 'parse-error') {
-        setRemoveDependencyError((result.remoteAccess ? result.error : t('schema.structureTab.parseError', { repoName: result.repoName, error: result.error })))
+        setRemoveDependencyError(workspaceErrorMessage(result, t))
       } else {
         setRemoveDependencyError(t('schema.structureTab.notAWorkspace'))
       }
@@ -2027,7 +2028,12 @@ export function StructureTab({ workspaceDir, repoPath, projectId }: Props) {
       {(error || conflictError) && (
         <div className="flex items-start gap-2 bg-status-danger-bg border border-status-danger-border rounded px-3 py-2 text-sm text-status-danger mb-3">
           <AlertTriangle size={15} className="mt-0.5 shrink-0" />
-          <span>{error ?? conflictError}</span>
+          <span className="flex-1">{error ?? conflictError}</span>
+          {error && retryable && (
+            <button type="button" onClick={() => refetchTree()} className="shrink-0 underline hover:no-underline">
+              {t('schema.structureTab.retry')}
+            </button>
+          )}
         </div>
       )}
 

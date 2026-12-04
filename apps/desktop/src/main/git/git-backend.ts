@@ -1199,6 +1199,11 @@ export async function netRun(
       signal: opts.signal,
       env: { extra: { ...session.env, GIT_SSH_COMMAND: sshCommand() } },
     })
+  } catch (err) {
+    // GH482 — le shim askpass a échoué (« unable to read askpass response ») : on joint ce que le
+    // serveur d'identifiants a vu, seule trace disponible sur un poste client sans journal.
+    if (err instanceof GitError && /askpass/i.test(err.stderr)) err.message += ` | ${session.diagnostic()}`
+    throw err
   } finally {
     session.revoke()
   }

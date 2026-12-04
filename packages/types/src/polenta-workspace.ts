@@ -98,7 +98,9 @@ export type WorkspaceOpenResult =
   | { status: 'diamond-conflict'; conflicts: DiamondConflict[] }
   /** `remoteAccess` (GH30): the clone/fetch of a dependency was refused by the remote (HTTP
    *  401/403/404) — `error` is then a complete, user-facing message, not a parse diagnostic. */
-  | { status: 'parse-error'; repoName: string; error: string; remoteAccess?: boolean }
+  /** `fetchFailed` (GH482): the clone/fetch of the dependency failed for another reason (network,
+   *  credentials helper…) — `error` is git's cause; the screen offers to retry, not "parse error". */
+  | { status: 'parse-error'; repoName: string; error: string; remoteAccess?: boolean; fetchFailed?: boolean }
 
 // ── Compliance matrix (T69 Sprint 4) ─────────────────────────────────────────
 

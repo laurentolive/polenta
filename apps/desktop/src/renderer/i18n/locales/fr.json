@@ -3087,5 +3087,17 @@
     },
     "stepComment": "Commentaire",
     "runLabel": "Exécution"
+  },
+  "topublish": {
+    "nothing": "Rien à publier",
+    "fileCount_one": "{{count}} fichier",
+    "fileCount_other": "{{count}} fichiers",
+    "expandAll": "Tout déplier",
+    "collapseAll": "Tout replier",
+    "open": "Ouvrir",
+    "appFiles": "Fichiers de l'application",
+    "loadError": "Lecture impossible : {{message}}",
+    "collapse": "Replier",
+    "expand": "Déplier"
   }
 }

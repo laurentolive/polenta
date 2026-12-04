@@ -247,6 +247,7 @@ export function AppLayout() {
               navigate({ to: '/baseline', search: { projectId: currentProjectId } })
               break
             case '/local-impact':
+            case '/to-publish':
               navigate({ to: lastVersionRoute.pathname, search: { projectId: currentProjectId } })
               break
             case '/version-diff':

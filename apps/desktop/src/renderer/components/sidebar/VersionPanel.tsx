@@ -64,6 +64,15 @@ export function VersionPanel({ currentProjectId, projectId }: Props) {
           )}
           <button
             type="button"
+            onClick={() => navigate({ to: '/to-publish', search: { projectId } })}
+            className={`btn-icon ${pathname === '/to-publish' ? 'text-status-info' : 'text-prim'}`}
+            title={t('sidebar.version.toPublish')}
+            data-testid="version-to-publish-button"
+          >
+            <FileDiff size={14} />
+          </button>
+          <button
+            type="button"
             onClick={() => navigate({ to: '/baseline', search: { projectId } })}
             className="btn-icon text-prim"
             title={t('sidebar.version.baselines')}

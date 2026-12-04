@@ -29,7 +29,8 @@
       "issues": "Issues",
       "parameters": "Parameters",
       "search": "Search",
-      "version": "Version",
+      "productVersions": "Product versions",
+      "modifications": "Changes",
       "menu": {
         "hide": "Hide \"{{label}}\"",
         "reset": "Reset layout"
@@ -420,7 +421,8 @@
       "campaignCountFiltered_other": "{{visible}}/{{total}} campaigns"
     },
     "version": {
-      "title": "Version",
+      "title": "Changes",
+      "toPublish": "To publish",
       "compareTitle": "Compare",
       "readonlyTooltip": "Frozen state — no branch checked out",
       "baselines": "Baselines",
@@ -485,7 +487,7 @@
       "refreshError": "Error during refresh",
       "refreshBlockedDirty": "Commit or discard pending changes first to refresh",
       "staged": "Staged",
-      "modifications": "Modifications",
+      "modifications": "Modified files",
       "commitEllipsis": "Commit…",
       "unstageAll": "Unstage all",
       "stageAll": "Stage all",
@@ -3085,5 +3087,17 @@
     },
     "stepComment": "Comment",
     "runLabel": "Execution"
+  },
+  "topublish": {
+    "nothing": "Nothing to publish",
+    "fileCount_one": "{{count}} file",
+    "fileCount_other": "{{count}} files",
+    "expandAll": "Expand all",
+    "collapseAll": "Collapse all",
+    "open": "Open",
+    "appFiles": "Application files",
+    "loadError": "Could not read: {{message}}",
+    "collapse": "Collapse",
+    "expand": "Expand"
   }
 }

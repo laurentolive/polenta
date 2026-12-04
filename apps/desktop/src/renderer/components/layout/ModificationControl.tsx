@@ -5,14 +5,14 @@ import { useTranslation, Trans } from 'react-i18next'
 import { GitMerge, RefreshCw, X } from 'lucide-react'
 import { api } from '../../api'
 import { useTabs } from '../../contexts/TabsContext'
-import { useModificationMode } from '../../hooks/useModificationMode'
+import { useModificationMode, type PendingRepo } from '../../hooks/useModificationMode'
 import { designateNotices, useDesignateIntegration } from '../../hooks/useDesignateIntegration'
 import { useVersioning } from '../../contexts/VersioningContext'
 import type { PinPropagationOutcome } from '../../lib/workspaceActions'
 import { branchErrorText } from '../../lib/branchErrors'
 import {
   offIntegrationRepos, publishWorkspace, PublishBlockedError, PublishConflictError, PublishDivergedError, PublishNetworkError,
-  PublishRepoError, type EphemeralBranch, type PublishedRepo,
+  PublishRepoError, type EphemeralBranch, type OffIntegrationRepo, type PublishedRepo,
 } from '../../lib/publishWorkspace'
 import { PinPropagationWarning } from '../sidebar/version/PinPropagationWarning'
 import { primeMergeSession } from '../merge/useMergeSession'
@@ -129,6 +129,10 @@ export function ModificationControl({ currentProjectId }: Props) {
   // GH38: still a single entry — a multi-repo publish stops at the first failing repo, so at most
   // one repo can be left on its ephemeral branch.
   const [ephemeralBranch, setEphemeralBranch] = useState<EphemeralBranch | null>(null)
+  // GH485 — contenu de la popup au moment de la confirmation : pendant la publication, la popup l'affiche
+  // tel quel. La publication modifie elle-même les dépôts (commit, branche éphémère) : l'état relu alors ne
+  // décrit plus ce qui est publié, et « L'état a changé » ne doit valoir qu'avant la confirmation.
+  const [submitted, setSubmitted] = useState<{ offRepos: OffIntegrationRepo[]; pendingRepos: PendingRepo[] } | null>(null)
 
   // The mode (or the resolved repo/branch itself) can change out from under an open dialog for
   // reasons outside this component's control (someone else checks out a different branch on the
@@ -401,14 +405,17 @@ export function ModificationControl({ currentProjectId }: Props) {
 
   function submitPublish() {
     if (!title.trim() || publishMutation.isPending || isStalePopup) return
+    setSubmitted({ offRepos, pendingRepos })
     publishMutation.mutate()
   }
 
+  // GH485 — pendant la publication, la popup affiche le contenu confirmé (voir `submitted`).
+  const shown = publishMutation.isPending && submitted ? submitted : { offRepos, pendingRepos }
   const showNotifications = !!pushError || !!refreshNotice || unmergedNotice.length > 0
     || (!!pinWarning && (pinWarning.conflicted.length > 0 || pinWarning.failed.length > 0))
   // GH133: one line per repo off its integration branch, prefixed with the repo name in multi-repo.
-  const prefixRepo = flatNodes.length > 1 || offRepos.length > 1
-  const integrations = new Set(offRepos.map(r => r.integrationBranch))
+  const prefixRepo = flatNodes.length > 1 || shown.offRepos.length > 1
+  const integrations = new Set(shown.offRepos.map(r => r.integrationBranch))
 
   return (
     <div className="relative flex items-center gap-2 shrink-0">
@@ -542,9 +549,9 @@ export function ModificationControl({ currentProjectId }: Props) {
       {mode === 'active' && showPublishPopup && (
         <PublishPopover onClose={() => setShowPublishPopup(false)}>
           <h2 className="font-semibold mb-4 text-sm text-ink">{t('layout.modificationControl.publish')}</h2>
-          {offRepos.length > 0 && (
+          {shown.offRepos.length > 0 && (
             <div className="mb-4 rounded border border-status-warning-border bg-status-warning-bg px-3 py-2">
-              {offRepos.map(r => (
+              {shown.offRepos.map(r => (
                 <p key={r.repo.repoPath} className="text-xs text-ink-2 leading-snug mb-1">
                   {prefixRepo && `${repoName(r.repo)} : `}
                   <Trans
@@ -579,11 +586,11 @@ export function ModificationControl({ currentProjectId }: Props) {
             className="input-field w-full mb-4"
             autoFocus
           />
-          {pendingRepos.length > 0 && (
+          {shown.pendingRepos.length > 0 && (
             <div className="mb-4">
               <p className="text-xs text-ink-2 mb-1">{t('layout.modificationControl.reposToPublish')}</p>
               <ul className="text-xs text-ink-2 list-disc list-inside">
-                {pendingRepos.map(r => (
+                {shown.pendingRepos.map(r => (
                   <li key={r.repoPath}>
                     {repoName(r)}{' '}
                     <span className="text-ink-3">
@@ -597,7 +604,7 @@ export function ModificationControl({ currentProjectId }: Props) {
               )}
             </div>
           )}
-          {isStalePopup && (
+          {isStalePopup && !publishMutation.isPending && (
             <p className="text-xs text-status-warning mb-3">
               {t('layout.modificationControl.staleState')}
             </p>

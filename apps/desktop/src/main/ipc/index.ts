@@ -454,6 +454,9 @@ export function registerHandlers(registry: HandlerRegistry, c: Container, platfo
     c.sync.rebase(repoPath, onto))
   r.handle('sync:diff-between', (_e, repoPath: string, sha1: string, sha2: string) =>
     c.sync.diffBetween(repoPath, sha1, sha2))
+  // GH480 — « À publier » : fichiers du point de départ sur l'intégration jusqu'au répertoire de travail.
+  r.handle('sync:publish-changes', (_e, repoPath: string, integrationBranch: string) =>
+    c.sync.publishChanges(repoPath, integrationBranch))
   r.handle('sync:diff-file-between', (_e, repoPath: string, sha1: string, sha2: string, filepath: string) =>
     c.sync.diffFileBetween(repoPath, sha1, sha2, filepath))
   r.handle('sync:resolve-refs', (_e, repoPath: string) =>

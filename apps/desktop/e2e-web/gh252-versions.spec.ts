@@ -66,9 +66,7 @@ test.beforeAll(async () => {
 
 test('U1, U2 — panneau Version, backlog, page d\'une version', async () => {
   const p = s.page
-  await s.openView('Version')
-  // Par test id : l'onglet de la vue porte aussi le titre « Version produit ».
-  await p.getByTestId('version-product-button').click()
+  await s.openView('Versions produit')
   await expect(p.getByTestId('product-versions-panel')).toBeVisible()
   await expect(p.getByTestId('version-backlog')).toBeVisible()
   await p.getByTestId(`version-row-${versionId}`).click()

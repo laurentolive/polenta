@@ -23,7 +23,7 @@ test("C1 / C6 — la démo sans dates : proposition dans le panneau Version, « 
   expect(item?.files.length ?? 0).toBeGreaterThan(0)
 
   // Panneau Version hors de la vue « Version produit » (/versions) : l'arbre des dépôts s'affiche.
-  await s.openView('Version')
+  await s.openView('Modifications')
   await s.page.evaluate(u => {
     history.pushState({}, '', u)
     dispatchEvent(new PopStateEvent('popstate'))

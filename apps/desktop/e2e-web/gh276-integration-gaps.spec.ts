@@ -72,7 +72,7 @@ test('GH276-2 — graphe : une int-* créée depuis un commit est désignée', a
 })
 
 test('GH276-3 — panneau Version : une int-* créée par « Nouvelle branche… » est désignée (T-15)', async () => {
-  await s.openView('Version')
+  await s.openView('Modifications')
   // GH289 — le panneau s'ouvre sur la version produit : l'arbre des repos est sous le graphe.
   await s.page.getByTitle("Voir l'arbre de versions").click()
   await s.page.getByPlaceholder('branche…').first().click()

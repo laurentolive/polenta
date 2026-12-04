@@ -945,7 +945,9 @@
       "undo": "Undo (Ctrl+Z)",
       "redo": "Redo (Ctrl+Y)",
       "tableView": "Table view",
-      "documentView": "Document view"
+      "documentView": "Document view",
+      "expandAll": "Expand all",
+      "collapseAll": "Collapse all"
     },
     "editView": {
       "approvedLocked": "Approved: content is locked. Change the status (reopen) to edit it.",

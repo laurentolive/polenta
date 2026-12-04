@@ -26,6 +26,7 @@ import { useSystemObjects } from '../../hooks/useSystemObjects'
 import { useWorkspaceLinks, WorkspaceLinksProvider } from '../../hooks/useWorkspaceLinks'
 import { ExcelView, type ExcelExportSource } from './ExcelView'
 import { RowMaxHeightButton, ROW_MAX_LINES_ALL, readExcelRowMaxLines, writeExcelRowMaxLines } from './RowMaxHeightButton'
+import { FoldAllButton } from './FoldAllButton'
 import { useGridPrefs } from '../grid/useGridPrefs'
 import { WordView } from './WordView'
 import { EditView } from './EditView'
@@ -1211,6 +1212,11 @@ export function SystemView() {
             {/* Hauteur max des lignes — vue tableau uniquement */}
             {effectiveType?.category !== 'campaign' && viewMode === 'excel' && (
               <RowMaxHeightButton value={excelRowMaxLines} onChange={changeExcelRowMaxLines} />
+            )}
+
+            {/* GH478 — tout déplier / tout replier, vue document (le Tableau l'a dans son en-tête) */}
+            {effectiveType?.category !== 'campaign' && viewMode === 'word' && viewReady && showFoldersWord && (
+              <FoldAllButton root={root} collapsed={collapsedFoldersWord} onChange={stableCollapsedFoldersWordChange} />
             )}
 
             {/* View mode selector — hidden for campaign types */}

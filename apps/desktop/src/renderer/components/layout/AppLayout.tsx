@@ -22,6 +22,7 @@ import { ElementNavProvider } from '../../contexts/ElementNavContext'
 import { ElementPreviewPopup } from '../element/ElementPreviewPopup'
 import { UpdateInstallingOverlay } from './UpdateInstallingOverlay'
 import { EXECUTIONS_PATH } from '../../lib/executionsRoute'
+import { useOptionalTabs } from '../../contexts/TabsContext'
 
 export type Panel = 'account' | 'project' | 'search' | 'version' | 'requirements' | 'tests' | 'campaigns' | 'issues' | 'validation' | 'dashboard' | 'parameters' | 'merge'
 
@@ -82,6 +83,39 @@ export function deducePanel(pathname: string, category?: string): Panel {
   return 'project'
 }
 
+/** GH483 — page mémorisée d'un panneau, rouverte au clic sur son icône. */
+interface SavedRoute {
+  pathname: string
+  search: string
+}
+
+/** GH483 — état du panneau latéral propre à un onglet. */
+interface TabPanelState {
+  /** Replié / déplié (GH123). */
+  collapsed: boolean
+  /** Panneau sans route (Compte), affiché à la place de celui de la route. */
+  override: Panel | null
+  lastVersion: SavedRoute | null
+  lastDashboard: SavedRoute | null
+  lastCampaigns: SavedRoute | null
+  lastValidation: SavedRoute | null
+  /** Projet auquel appartiennent les routes mémorisées. */
+  projectId: string | null
+}
+
+/** État d'un onglet qui n'en a pas encore : replié selon la préférence du poste (GH123). */
+function freshTabPanel(projectId: string | null): TabPanelState {
+  return {
+    collapsed: loadSidebarCollapsed(),
+    override: null,
+    lastVersion: null,
+    lastDashboard: null,
+    lastCampaigns: null,
+    lastValidation: null,
+    projectId,
+  }
+}
+
 export function AppLayout() {
   const navigate = useNavigate()
   const { pathname, search } = useRouterState({
@@ -100,57 +134,77 @@ export function AppLayout() {
   // GH338 — titre de fenêtre posé ici (toujours monté), pas dans un panneau de la barre latérale.
   useWindowTitle(currentProjectId)
 
+  // GH483 — état du panneau latéral rangé par onglet actif. Tous les onglets partagent cette
+  // instance d'AppLayout (un onglet n'est qu'une URL) : un état unique s'appliquait à tous.
+  const activeTabId = useOptionalTabs()?.activeTabId ?? ''
+  const [panelByTab, setPanelByTab] = useState<Record<string, TabPanelState>>({})
+  const panel = panelByTab[activeTabId] ?? freshTabPanel(currentProjectId)
+  const updatePanel = useCallback((patch: Partial<TabPanelState>) => {
+    setPanelByTab(prev => {
+      const current = prev[activeTabId] ?? freshTabPanel(currentProjectId)
+      return { ...prev, [activeTabId]: { ...current, ...patch } }
+    })
+  }, [activeTabId, currentProjectId])
+
   // Sidebar-only panels (account, search) have no dedicated route — track separately
-  const [sidebarOverride, setSidebarOverride] = useState<Panel | null>(null)
+  const sidebarOverride = panel.override
+  const setSidebarOverride = useCallback((override: Panel | null) => updatePanel({ override }), [updatePanel])
 
   const routePanel = deducePanel(pathname, searchParams.get('category') ?? undefined)
   const activePanel: Panel = sidebarOverride ?? routePanel
 
+  // Au changement de projet dans un onglet, les routes mémorisées (d'un autre projet) sont oubliées.
+  // Déclaré avant les effets qui mémorisent la page courante : au même rendu, la nouvelle l'emporte.
+  useEffect(() => {
+    setPanelByTab(prev => {
+      const current = prev[activeTabId] ?? freshTabPanel(currentProjectId)
+      if (current.projectId === currentProjectId) return prev[activeTabId] ? prev : { ...prev, [activeTabId]: current }
+      return {
+        ...prev,
+        [activeTabId]: { ...current, projectId: currentProjectId, lastVersion: null, lastDashboard: null, lastCampaigns: null, lastValidation: null },
+      }
+    })
+  }, [activeTabId, currentProjectId])
+
   // Remembers which sub-view of the "version" panel (graph/baseline/version-diff) was
   // last open, so switching to another activity-bar panel and back
   // restores it instead of always resetting to the product versions (GH289) — see handleSelectPanel below.
-  const [lastVersionRoute, setLastVersionRoute] = useState<{ pathname: string; search: string } | null>(null)
+  const lastVersionRoute = panel.lastVersion
 
   useEffect(() => {
     if (routePanel === 'version') {
-      setLastVersionRoute({ pathname, search: search ?? '' })
+      updatePanel({ lastVersion: { pathname, search: search ?? '' } })
     }
-  }, [routePanel, pathname, search])
+  }, [routePanel, pathname, search, updatePanel])
 
   // T109: même mécanisme pour le panneau "Suivi" (dashboard/query) — sans ça, cliquer sur
   // Suivi retombait toujours sur /query, quel que soit ce qui était affiché avant (un
   // dashboard bien chargé, cf. retour utilisateur), au lieu de restaurer la sous-vue quittée.
-  const [lastDashboardRoute, setLastDashboardRoute] = useState<{ pathname: string; search: string } | null>(null)
-
-  // GH400 — panneau Campagnes : dernière page affichée (Campagnes ou Exécutions), rouverte au clic
-  // sur l'icône de la barre d'activité.
-  const [lastCampaignsRoute, setLastCampaignsRoute] = useState<{ pathname: string; search: string } | null>(null)
-  useEffect(() => {
-    if (routePanel === 'campaigns') setLastCampaignsRoute({ pathname, search: search ?? '' })
-  }, [routePanel, pathname, search])
+  const lastDashboardRoute = panel.lastDashboard
 
   useEffect(() => {
     if (routePanel === 'dashboard') {
-      setLastDashboardRoute({ pathname, search: search ?? '' })
+      updatePanel({ lastDashboard: { pathname, search: search ?? '' } })
     }
-  }, [routePanel, pathname, search])
+  }, [routePanel, pathname, search, updatePanel])
+
+  // GH400 — panneau Campagnes : dernière page affichée (Campagnes ou Exécutions), rouverte au clic
+  // sur l'icône de la barre d'activité.
+  const lastCampaignsRoute = panel.lastCampaigns
+
+  useEffect(() => {
+    if (routePanel === 'campaigns') updatePanel({ lastCampaigns: { pathname, search: search ?? '' } })
+  }, [routePanel, pathname, search, updatePanel])
 
   // GH425 — panneau Validation : dernière page affichée (une validation, ou l'accueil), rouverte au
   // clic sur l'icône de la barre d'activité. Même URL, donc même clé de position de grille (GH300).
-  const [lastValidationRoute, setLastValidationRoute] = useState<{ pathname: string; search: string } | null>(null)
+  const lastValidationRoute = panel.lastValidation
+
+  useEffect(() => {
+    if (routePanel === 'validation') updatePanel({ lastValidation: { pathname, search: search ?? '' } })
+  }, [routePanel, pathname, search, updatePanel])
 
   const router = useRouter()
-
-  useEffect(() => {
-    setLastVersionRoute(null)
-    setLastDashboardRoute(null)
-    setLastValidationRoute(null)
-  }, [currentProjectId])
-
-  // Après la remise à zéro ci-dessus : au changement de projet, la route du nouveau projet l'emporte.
-  useEffect(() => {
-    if (routePanel === 'validation') setLastValidationRoute({ pathname, search: search ?? '' })
-  }, [routePanel, pathname, search])
 
   const [sidebarWidth, setSidebarWidth] = useState<number>(() => {
     const stored = localStorage.getItem(SIDEBAR_WIDTH_KEY)
@@ -186,12 +240,14 @@ export function AppLayout() {
   }, [sidebarWidth])
 
   // GH123: sidebar collapsed/expanded, VS Code style — re-clicking the active activity-bar icon or
-  // Ctrl+B toggles it. Per-machine preference, like the width above.
-  const [sidebarCollapsed, setSidebarCollapsed] = useState<boolean>(loadSidebarCollapsed)
-
-  useEffect(() => {
-    saveSidebarCollapsed(sidebarCollapsed)
-  }, [sidebarCollapsed])
+  // Ctrl+B toggles it. GH483: per tab. The per-machine preference (localStorage) only seeds tabs
+  // that have no state yet (new tab, reload), and is written on an explicit choice only — never
+  // on a mere switch between tabs, or a tab without state would follow the last choice made elsewhere.
+  const sidebarCollapsed = panel.collapsed
+  const setSidebarCollapsed = useCallback((collapsed: boolean) => {
+    saveSidebarCollapsed(collapsed)
+    updatePanel({ collapsed })
+  }, [updatePanel])
 
   useEffect(() => {
     // Bubble phase on window: a richtext editor (Ctrl+B = bold) has already handled the key, and
@@ -199,11 +255,11 @@ export function AppLayout() {
     const onKeyDown = (e: KeyboardEvent) => {
       if (!isSidebarToggleShortcut(e)) return
       e.preventDefault() // web client: Firefox opens its bookmarks sidebar on Ctrl+B
-      setSidebarCollapsed(c => !c)
+      setSidebarCollapsed(!sidebarCollapsed)
     }
     window.addEventListener('keydown', onKeyDown)
     return () => window.removeEventListener('keydown', onKeyDown)
-  }, [])
+  }, [sidebarCollapsed, setSidebarCollapsed])
 
   function handleSelectPanel(p: Panel) {
     // GH123: the active icon no longer re-navigates to the panel's default route, it only

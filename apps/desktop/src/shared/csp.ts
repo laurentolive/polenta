@@ -8,8 +8,11 @@
  * Phase de la CSP (spec § Phases). `false` : phase 1, politique en `Report-Only` (rien n'est
  * bloqué, les violations sont relevées). `true` : phase 2, politique appliquée (meta du desktop
  * buildé, en-tête du serveur web). Le développement reste en `Report-Only` (D7).
+ *
+ * Phase 2 depuis le sprint 2 : relevé de phase 1 sans violation (specs/GH88-violations.md, validé
+ * 2026-12-04). Revenir à `false` le temps de relever les violations d'une nouvelle bibliothèque.
  */
-export const CSP_ENFORCED = false
+export const CSP_ENFORCED = true
 
 export type CspDirectives = Readonly<Record<string, readonly string[]>>
 

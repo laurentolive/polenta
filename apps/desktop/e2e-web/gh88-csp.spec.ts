@@ -34,10 +34,11 @@ test('E3 — le bridge reçoit ses événements /events, sans violation connect-
   // Les violations éventuelles (connect-src comprise) sont relevées par setupSession.
 })
 
-test('E4 — eval refusé (AC3) ; en phase 1, signalé sans blocage', async () => {
+test('E4 — eval refusé (AC3) ; signalé sans blocage si la CSP est en Report-Only', async () => {
   // `page.evaluate` passe par CDP, qui lève le contrôle d'eval : le code évalué est confié à la
   // page (minuterie avec chaîne), qui l'exécute dans son propre contexte, soumis à la CSP.
-  s.allowConsoleErrors(/Refused to evaluate a string as JavaScript/)
+  // Message console de la violation : « Refused to evaluate… » ou « Evaluating a string… » selon la version.
+  s.allowConsoleErrors(/Refused to evaluate a string as JavaScript|Evaluating a string as JavaScript violates/)
   await s.page.evaluate(() => {
     const w = window as unknown as Record<string, unknown>
     w['__gh88Eval'] = 'pending'

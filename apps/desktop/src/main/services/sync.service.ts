@@ -1479,6 +1479,62 @@ export class SyncService {
   async diffBetween(repoPath: string, sha1: string, sha2: string): Promise<SyncFileStatus[]> {
     return toFileStatuses(await gitFor(repoPath).diffNames(sha1, sha2))
   }
+
+  /**
+   * GH480 — « À publier » : fichiers qui diffèrent du point de départ du travail sur l'intégration
+   * (`merge-base`), répertoire de travail compris : commits non fusionnés et modifications non commitées.
+   * Les commits que l'équipe a poussés sur l'intégration depuis ce point n'y figurent pas.
+   * Intégration introuvable : comparaison à HEAD (modifications non commitées seulement). Dépôt sans
+   * commit : tout le contenu est nouveau. Lecture seule.
+   */
+  async publishChanges(repoPath: string, integrationBranch: string): Promise<PublishChanges> {
+    const g = gitFor(repoPath)
+    const head = await g.resolve('HEAD')
+    const integ = (await g.resolve(`refs/heads/${integrationBranch}`))
+      ?? (await g.resolve(`refs/remotes/origin/${integrationBranch}`))
+    const base = head && integ ? ((await g.mergeBases(integ, head).catch(() => []))[0] ?? null) : null
+    const from = base ?? head
+    const tracked = await g.diffWorktreeFiles(from)
+    const untracked = await g.untrackedFiles()
+    const untrackedFiles = await Promise.all(untracked.map(async file => ({
+      path: file,
+      marker: 'A' as const,
+      ...(await untrackedLineCounts(path.join(repoPath, file))),
+    })))
+    const files = [...tracked, ...untrackedFiles].sort((a, b) => (a.path < b.path ? -1 : a.path > b.path ? 1 : 0))
+    return { base: base ?? null, files }
+  }
+}
+
+export interface PublishChangeFile {
+  path: string
+  marker: 'A' | 'M' | 'D'
+  /** Lignes ajoutées / supprimées ; `null` pour un binaire ou un fichier trop gros pour être compté. */
+  added: number | null
+  removed: number | null
+}
+
+export interface PublishChanges {
+  /** Point de départ sur l'intégration (sha), `null` s'il n'existe pas. */
+  base: string | null
+  files: PublishChangeFile[]
+}
+
+/** GH480 — lignes d'un fichier non suivi : `null` pour un binaire, un fichier trop gros ou illisible. */
+const UNTRACKED_COUNT_MAX_BYTES = 2 * 1024 * 1024
+async function untrackedLineCounts(file: string): Promise<{ added: number | null; removed: number | null }> {
+  try {
+    if ((await fsP.stat(file)).size > UNTRACKED_COUNT_MAX_BYTES) return { added: null, removed: null }
+    const buf = await fsP.readFile(file)
+    if (buf.includes(0)) return { added: null, removed: null }
+    if (buf.length === 0) return { added: 0, removed: 0 }
+    let lines = 0
+    for (const byte of buf) if (byte === 10) lines++
+    if (buf[buf.length - 1] !== 10) lines++
+    return { added: lines, removed: 0 }
+  } catch {
+    return { added: null, removed: null }
+  }
 }
 
 /** GH45 — `owner/repo` of an HTTPS remote URL, for user-facing messages. */

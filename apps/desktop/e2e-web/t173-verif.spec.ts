@@ -111,7 +111,7 @@ test('N16 — paramètre modifié : éléments marqués absents des analyses, le
 
 test('N9 — analyse locale : ⚠, case et « Lever le flag » sur les nœuds marqués, pas sur l\'élément changé', async () => {
   await reopenUntilFlagged()
-  await openImpactView()
+  await s.openView('Modifications') // GH480 — l'analyse locale est dans le panneau Modifications
   await activate(localEntry())
   const id = localFlagged[0]
   const row = nodeRows(id).first()
@@ -180,7 +180,7 @@ test('N10 / R3 — levée unitaire : ⚠ disparaît de la vue Exigences et de la
   await s.shot('t173-n10-editor-before')
   const changedBefore = (await localAnalysis()).changedRequirements.map((c) => c.reqId)
 
-  await openImpactView()
+  await s.openView('Modifications') // GH480 — l'analyse locale est dans le panneau Modifications
   await activate(localEntry())
   await clearBtn(nodeRows(target).first()).click()
   await expect(flagIcon(nodeRows(target).first())).toHaveCount(0)
@@ -198,7 +198,7 @@ test('N10 / R3 — levée unitaire : ⚠ disparaît de la vue Exigences et de la
 })
 
 test('N11 — multi-sélection de 3 nœuds, confirmation, sélection vidée', async () => {
-  await openImpactView()
+  await s.openView('Modifications') // GH480 — l'analyse locale est dans le panneau Modifications
   await activate(localEntry())
   const flagged = await flaggedIds()
   const three = localFlagged.filter((id) => flagged.has(id)).slice(0, 3)
@@ -220,6 +220,7 @@ test('L11 — changer d\'analyse active vide la sélection', async () => {
   await expect(selectionBtn()).toBeVisible()
   await revalidationEntry().click()
   await expect(selectionBtn()).toHaveCount(0)
+  await s.openView('Modifications')
   await localEntry().click()
   await expect(nodeRows(id).first().getByRole('checkbox')).not.toBeChecked()
 })

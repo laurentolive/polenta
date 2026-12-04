@@ -4,6 +4,8 @@ import * as fs from 'fs'
 import * as path from 'path'
 import { E2E, currentStack } from './env'
 import { collectErrors, invoke, rpc } from './helpers'
+import { CSP_ENFORCED } from '../../src/shared/csp'
+import { cspLogFile, flushCspViolations, formatCspViolations, watchCspViolations, type CspViolation } from './csp-violations'
 
 export interface ProjectInfo {
   /** Dossier du workspace (contient `.polenta/workspace.yaml`), sous « Mes projets ». */
@@ -47,12 +49,17 @@ export function setupSession(options: SessionOptions = {}) {
   let errors: string[] = []
   let project: ProjectInfo | null = null
   const allowed: RegExp[] = []
+  // GH88 — violations de CSP du contexte, relevées par test (AC4, AC9).
+  let csp: CspViolation[] = []
+  let cspFile = ''
 
   test.describe.configure({ mode: 'serial' })
 
   test.beforeAll(async ({ browser }: { browser: Browser }, testInfo) => {
     const t = timer()
     context = await browser.newContext({ acceptDownloads: true, baseURL: E2E.baseUrl })
+    cspFile = cspLogFile(testInfo.file)
+    csp = await watchCspViolations(context)
     page = await context.newPage()
     errors = collectErrors(page)
     t.lap('context')
@@ -73,17 +80,25 @@ export function setupSession(options: SessionOptions = {}) {
     t.record(testInfo.file, 'beforeAll')
   })
 
-  test.afterEach(async () => {
-    if (!checkConsole) return
-    const unexpected = errors.filter(e => !allowed.some(r => r.test(e)))
-    errors.length = 0
-    allowed.length = 0
+  // eslint-disable-next-line no-empty-pattern -- Playwright exige un motif objet pour le 1er argument (fixtures)
+  test.afterEach(async ({}, testInfo) => {
+    // GH88 — phase 1 : relevé seul ; phase 2 : une violation fait échouer le test. Les violations
+    // du beforeAll sont comptées au premier test. État du test vidé avant les contrôles : un échec
+    // ne laisse rien au test suivant.
+    const violations = flushCspViolations(csp, cspFile, testInfo.titlePath.slice(1).join(' › '))
+    const unexpected = checkConsole ? errors.filter(e => !allowed.some(r => r.test(e))) : []
+    if (checkConsole) {
+      errors.length = 0
+      allowed.length = 0
+    }
+    if (CSP_ENFORCED) expect(violations, formatCspViolations(violations)).toEqual([])
     expect(unexpected, unexpected.join('\n')).toEqual([])
   })
 
   // eslint-disable-next-line no-empty-pattern -- Playwright exige un motif objet pour le 1er argument (fixtures)
   test.afterAll(async ({}, testInfo) => {
     const t = timer()
+    if (cspFile) flushCspViolations(csp, cspFile, '(après le dernier test)')
     await context?.close()
     t.lap('close')
     t.record(testInfo.file, 'afterAll')
@@ -103,6 +118,11 @@ export function setupSession(options: SessionOptions = {}) {
     /** Erreurs console attendues dans le test courant (ex. coupure réseau simulée). */
     allowConsoleErrors(...patterns: RegExp[]): void {
       allowed.push(...patterns)
+    },
+    /** GH88 — violations de CSP relevées depuis le début du test courant, retirées du relevé
+     *  (un test qui provoque une violation exprès la vérifie lui-même). */
+    takeCspViolations(): CspViolation[] {
+      return csp.splice(0, csp.length)
     },
     /** Erreurs console relevées depuis le début du test courant. */
     consoleErrors(): string[] {

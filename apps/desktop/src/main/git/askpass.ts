@@ -24,10 +24,34 @@ export type CredentialResolver = (prompt: string) => Promise<AskpassCredentials 
 /** Nombre maximal de réponses données pour un jeton d'opération (username + password, avec une marge de reprise). */
 const MAX_ANSWERS_PER_TOKEN = 6
 
+/** Délai d'une connexion du shim, de l'acceptation à la réponse (réglable pour les tests). */
+let socketTimeoutMs = 10_000
+
+/**
+ * GH482 — trace d'une demande reçue pour un jeton, pour expliquer un échec de git (« unable to read
+ * askpass response ») : jamais la valeur, seulement le type d'invite, les durées et l'issue.
+ * `waitMs` : de l'acceptation de la connexion à la lecture de la demande ; `resolveMs` : lecture des
+ * identifiants (`null` tant qu'elle n'est pas finie).
+ */
+interface RequestTrace {
+  prompt: 'username' | 'password' | 'autre'
+  at: number
+  waitMs: number
+  resolveMs: number | null
+  outcome: 'pending' | 'answered' | 'empty' | 'cut'
+}
+/** Traces gardées par jeton (le terminal en reçoit sans limite). */
+const MAX_TRACES = 10
+
 /** Jeton : `limit` = réponses maximales (`Infinity` pour le terminal, borné par la durée de la session). */
-interface TokenEntry { resolve: CredentialResolver; answers: number; limit: number }
+interface TokenEntry { resolve: CredentialResolver; answers: number; limit: number; traces: RequestTrace[] }
 
 const tokens = new Map<string, TokenEntry>()
+/**
+ * GH482 — connexions coupées au délai avant que leur demande soit lue (jeton inconnu à ce moment) :
+ * horodatages, comptés par chaque session ouverte avant eux. Signe d'un process hôte trop occupé.
+ */
+let cutBeforeRequest: number[] = []
 let server: net.Server | null = null
 let endpoint: string | null = null
 let starting: Promise<string> | null = null
@@ -79,33 +103,71 @@ async function ensureServer(): Promise<string> {
 }
 
 function handleConnection(sock: net.Socket): void {
+  const acceptedAt = Date.now()
   let buf = ''
   let answered = false
+  let trace: RequestTrace | null = null
   sock.setEncoding('utf8')
-  sock.setTimeout(10_000, () => sock.destroy())
+  sock.setTimeout(socketTimeoutMs, () => {
+    if (!answered) {
+      const now = Date.now()
+      cutBeforeRequest = cutBeforeRequest.filter(t => now - t < 3_600_000).slice(-50)
+      cutBeforeRequest.push(now)
+    } else if (trace?.outcome === 'pending') {
+      trace.outcome = 'cut'
+    }
+    sock.destroy()
+  })
   sock.on('data', (chunk: string) => {
     if (answered) return
     buf += chunk
     const nl = buf.indexOf('\n')
     if (nl < 0 || buf.length > 4096) return
     answered = true
-    void answer(buf.slice(0, nl)).then(value => sock.end(JSON.stringify({ value }) + '\n'), () => sock.end(JSON.stringify({ value: '' }) + '\n'))
+    void answer(buf.slice(0, nl), Date.now() - acceptedAt, t => { trace = t })
+      .then(value => sock.end(JSON.stringify({ value }) + '\n'), () => sock.end(JSON.stringify({ value: '' }) + '\n'))
   })
   sock.on('error', () => undefined)
 }
 
-/** Réponse à une invite : `Username…` → login, `Password…` → mot de passe ; sinon, rien. */
-async function answer(line: string): Promise<string> {
+/**
+ * Réponse à une invite : `Username…` → login, `Password…` → mot de passe ; sinon, rien. Une demande
+ * portant un jeton valide laisse une trace (GH482), passée à `onTrace` pour le délai de la connexion.
+ */
+async function answer(line: string, waitMs: number, onTrace: (t: RequestTrace) => void): Promise<string> {
   let req: { nonce?: unknown; prompt?: unknown }
   try { req = JSON.parse(line) } catch { return '' }
   const entry = typeof req.nonce === 'string' ? tokens.get(req.nonce) : undefined
   if (!entry || entry.answers >= entry.limit) return ''
   entry.answers++
-  const prompt = typeof req.prompt === 'string' ? req.prompt : ''
-  if (!/^(username|password)\b/i.test(prompt.trim())) return ''
+  const prompt = typeof req.prompt === 'string' ? req.prompt.trim() : ''
+  const kind = /^username\b/i.test(prompt) ? 'username' : /^password\b/i.test(prompt) ? 'password' : 'autre'
+  const trace: RequestTrace = { prompt: kind, at: Date.now(), waitMs, resolveMs: null, outcome: 'pending' }
+  entry.traces.push(trace)
+  if (entry.traces.length > MAX_TRACES) entry.traces.shift()
+  onTrace(trace)
+  const settle = (outcome: 'answered' | 'empty') => { if (trace.outcome === 'pending') trace.outcome = outcome }
+  if (kind === 'autre') {
+    settle('empty')
+    return ''
+  }
   const creds = await entry.resolve(prompt).catch(() => null)
+  trace.resolveMs = Date.now() - trace.at
+  settle(creds ? 'answered' : 'empty')
   if (!creds) return ''
-  return /^username/i.test(prompt.trim()) ? creds.username : creds.password
+  return kind === 'username' ? creds.username : creds.password
+}
+
+/** GH482 — une demande, en clair : « password : coupée au délai de 10 s, identifiants en lecture depuis 10 002 ms ». */
+function describeTrace(t: RequestTrace, now: number): string {
+  const wait = `demande lue ${t.waitMs} ms après la connexion`
+  const read = t.resolveMs === null ? `identifiants en lecture depuis ${now - t.at} ms` : `identifiants lus en ${t.resolveMs} ms`
+  switch (t.outcome) {
+    case 'answered': return `${t.prompt} : fourni (${wait}, ${read})`
+    case 'empty': return `${t.prompt} : aucun identifiant pour cet hôte (${wait}, ${read})`
+    case 'cut': return `${t.prompt} : connexion coupée au délai de ${socketTimeoutMs} ms (${wait}, ${read})`
+    case 'pending': return `${t.prompt} : réponse en attente (${wait}, ${read})`
+  }
 }
 
 /**
@@ -161,6 +223,11 @@ export interface AskpassSession {
   env: Record<string, string>
   /** Révoque le jeton : toute invite ultérieure reçoit une réponse vide. */
   revoke(): void
+  /**
+   * GH482 — ce que le serveur a vu pour ce jeton, en une ligne, à joindre à l'erreur de git quand le
+   * shim a échoué : demandes reçues (ou aucune), durées, coupures au délai. Jamais d'identifiant.
+   */
+  diagnostic(): string
 }
 
 /**
@@ -172,7 +239,9 @@ export interface AskpassSession {
 export async function openAskpassSession(resolve: CredentialResolver, kind: 'operation' | 'terminal' = 'operation'): Promise<AskpassSession> {
   const where = await ensureServer()
   const nonce = randomBytes(32).toString('hex')
-  tokens.set(nonce, { resolve, answers: 0, limit: kind === 'terminal' ? Infinity : MAX_ANSWERS_PER_TOKEN })
+  const openedAt = Date.now()
+  const entry: TokenEntry = { resolve, answers: 0, limit: kind === 'terminal' ? Infinity : MAX_ANSWERS_PER_TOKEN, traces: [] }
+  tokens.set(nonce, entry)
   const dir = askpassDir()
   const env: Record<string, string> = {
     POLENTA_ASKPASS_PIPE: where,
@@ -188,7 +257,21 @@ export async function openAskpassSession(resolve: CredentialResolver, kind: 'ope
   return {
     env,
     revoke: () => { tokens.delete(nonce) },
+    diagnostic: () => {
+      const now = Date.now()
+      const parts = entry.traces.length ? entry.traces.map(t => describeTrace(t, now)) : ['aucune demande reçue du shim']
+      const cut = cutBeforeRequest.filter(t => t >= openedAt).length
+      if (cut) parts.push(`${cut} connexion(s) coupée(s) au délai de ${socketTimeoutMs} ms avant lecture de la demande`)
+      return `diagnostic askpass : ${parts.join(' ; ')}`
+    },
   }
+}
+
+/** Tests : délai d'une connexion du shim (10 s par défaut). Renvoie l'ancienne valeur. */
+export function setAskpassSocketTimeoutForTests(ms: number): number {
+  const previous = socketTimeoutMs
+  socketTimeoutMs = ms
+  return previous
 }
 
 /** Nombre de jetons encore valides (tests, diagnostic). */
@@ -199,6 +282,7 @@ export function activeAskpassTokens(): number {
 /** Arrête le serveur d'identifiants (fermeture de l'application ou du serveur web). */
 export function closeAskpassServer(): Promise<void> {
   tokens.clear()
+  cutBeforeRequest = []
   const srv = server
   server = null
   endpoint = null

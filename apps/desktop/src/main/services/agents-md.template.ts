@@ -35,8 +35,10 @@ import type { BrandInfo } from '../../shared/brand-types'
  * GH129 (v11) : outil `import_test_results` (import JUnit, champ `automationId`).
  *
  * GH362 (v12) : écriture des versions (release comprise) et des validations (sans signature).
+ *
+ * GH488 (v13) : outils de schéma sur un composant en repo séparé (`component`).
  */
-export const AGENTS_MD_TEMPLATE_VERSION = 12
+export const AGENTS_MD_TEMPLATE_VERSION = 13
 
 const AGENTS_MD_VERSION_MARKER_RE = /<!--\s*polenta:agents-md-version:(\d+)\s*-->/
 
@@ -286,6 +288,11 @@ Tools disponibles :
   avec \`replaceWith\` migre les objets du type (statut, historique, copies de campagne) ; essayer
   d'abord avec \`dryRun: true\`. Une décision portée par une entrée de validation ne se renomme pas
   et ne se retire pas.
+- Schéma d'un composant en repo séparé : ces outils de schéma prennent \`component\` (nom de
+  montage, cf. \`workspaceComponents\` de \`get_schema\`) et modifient alors le
+  \`.polenta/schema.yaml\` de ce composant, \`nodeName\` désignant un nœud de son schéma
+  (\`root\` : le composant lui-même). \`nodeName\` égal au nom de montage revient au même.
+  Composant épinglé ou en lecture seule : \`NODE_READONLY\`. Ne pas éditer son schéma à la main.
 
 Comme le reste de ${name}, le serveur MCP n'effectue **jamais de commit/push
 automatique** — les fichiers créés/modifiés restent en attente, l'utilisateur les

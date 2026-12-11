@@ -210,9 +210,12 @@ les objets portent `root::<type>` (relatif à son schéma) et s'écrivent avec l
   introuvable) et traité dans le repo qui le porte, selon son schéma.
 - Composant en lecture seule (HEAD détachée, ou monté sous un nœud `readonly`) : écriture refusée
   (`composant '<nom>' en lecture seule`, `NODE_READONLY` pour la suppression), aperçu compris.
+- Outils de modification du schéma (§4.3, GH488) : paramètre `component` (nom de montage) → le
+  `.polenta/schema.yaml` modifié est celui du composant, `nodeName` un nœud de son schéma (`root` :
+  le composant) ; un `nodeName` égal à un nom de montage désigne aussi la racine de ce composant.
+  Composant en lecture seule : `NODE_READONLY` ; composant inconnu : `NODE_NOT_FOUND`.
 
-Hors périmètre : mutation du schéma d'un composant, campagnes (`list_campaigns`,
-`bulk_import_campaigns`) — repo ouvert seulement.
+Hors périmètre : campagnes (`list_campaigns`, `bulk_import_campaigns`) — repo ouvert seulement.
 
 ### 4.1 Lecture (`tools/schema.tools.ts`, `tools/read.tools.ts`)
 
@@ -354,6 +357,10 @@ niveau du fichier). Toutes les 5 méthodes passent par une file de sérialisatio
 `repoPath` (`SchemaService::withMutationQueue`, même classe de bug/remède que T118
 pour l'attribution des IDs — un agent MCP peut pipeliner plusieurs `add_*` sans attendre la
 réponse précédente).
+
+**GH488** — chaque tool de cette section accepte aussi `component` (nom de montage d'un composant en
+repo séparé, cf. §4 « Composants en repo séparé ») : le schéma modifié est celui du composant. Le
+préfixe d'`add_object_type` est vérifié sur tous les repos du workspace (`PREFIX_TAKEN`).
 
 | Tool | Entrée | Refuse si |
 |---|---|---|
@@ -810,12 +817,8 @@ Deux catégories (cf. §4) :
   `createLinks`/`deleteLinks` est propre au process MCP ; une écriture de l'app sur
   `links.yaml` entre la relecture sous verrou et l'écriture MCP (quelques ms) serait
   perdue. Même niveau de risque que les autres écritures YAML read-modify-write.
-- **`add_object_type.prefix` : scan mono-repo, pas workspace-wide** — le contrôle
-  d'unicité (règle 10 CLAUDE.md) ne porte que sur `schema.nodes` du repo COURANT ;
-  les prefixes d'un composant en repo séparé (schéma vivant dans un autre repo, non
-  chargé) ne sont pas visibles. Sur un produit avec des composants en repo séparé,
-  `add_object_type` peut donc accepter un prefix qui collisionne avec un composant
-  externe non chargé.
+- **`add_object_type.prefix`** — levée par GH488 : en workspace, le préfixe est vérifié sur tous
+  les repos (racine et composants en repo séparé). Sans workspace détecté, seul le repo ouvert est vu.
 - **`readonly` non vérifié dans `RequirementsService.create`/`TestsService.create`/
   `CampaignsService.create` eux-mêmes** — le refus `readonly` (bulk import) est une
   garde de la seule couche de validation MCP (`bulk-import-validation.util.ts`),

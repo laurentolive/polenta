@@ -6,7 +6,9 @@ import { jsonToolResult, errorToolResult } from '../mcp-types'
 import { SchemaValidationError } from '../../main/services/schema.service'
 import { matchesRefs, type ResolvedLinkObject } from '../../main/services/link-validation.util'
 import type { ObjectTypeDefinition, ProjectSchema } from '@polenta/types'
-import { findSystemNode } from '@polenta/types'
+import { findSystemNode, flattenSystemNodes } from '@polenta/types'
+import { repoKey } from '../../main/services/schema-refs.util'
+import { isScopeReadonly, workspaceScopes, type RepoScope } from './workspace-scope'
 
 /**
  * Tools de mutation de schéma (T122 sprint 3 — specs/T122-design.md §4) : un tool
@@ -25,6 +27,11 @@ import { findSystemNode } from '@polenta/types'
  * GH371 — modification d'un type existant : `add_field { list: 'entryFields' }`, décisions de
  * validation (`add_decision` / `update_decision` / `remove_decision`), statuts (`update_status` /
  * `remove_status` / `reorder_statuses`) et `update_object_type` (specs/GH371-design.md).
+ *
+ * GH488 — chaque tool accepte `component` (nom de montage d'un composant en repo séparé, comme
+ * `get_schema`) : le schéma modifié est alors celui de ce repo, et `nodeName` un nœud de son
+ * schéma. `nodeName` égal à un nom de montage désigne aussi la racine de ce composant (forme des
+ * `objectTypeRef` : `<montage>::<type>`). Résolution : `onSchemaTarget`.
  */
 
 // ─── Zod schemas d'entrée ───────────────────────────────────────────────────────
@@ -106,6 +113,17 @@ const linkTypeDefinitionSchema = z.object({
   defaultVisible: z.boolean().optional(),
 })
 
+/** GH488 — schéma d'un composant en repo séparé. */
+const componentInput = z.string().min(1).optional().describe(
+  "Composant en repo séparé (nom de montage, cf. workspaceComponents de get_schema) : c'est son schema.yaml qui est " +
+  'modifié, et `nodeName` désigne un nœud de ce schéma (`root` : le composant lui-même). Absent : le repo ouvert.',
+)
+
+const nodeNameInput = z.string().min(1).describe(
+  'Nœud du schéma visé. Un nom de montage de composant en repo séparé (forme `<montage>::<type>` des objectTypeRef) ' +
+  'désigne la racine de ce composant, comme `component: <montage>, nodeName: "root"`.',
+)
+
 const addComponentInput = {
   name: z.string().min(1),
   label: z.string().min(1),
@@ -113,40 +131,46 @@ const addComponentInput = {
   readonly: z.boolean().optional(),
   // T123 — nom d'un composant local existant du même projet sous lequel imbriquer le nouveau
   // composant (children[]). Absent : ajout au niveau racine de schema.nodes[], comportement T113
-  // inchangé. Ne peut désigner qu'un composant du MÊME repo (container.repoPath) — un composant
+  // inchangé. Ne peut désigner qu'un composant du MÊME repo (celui du schéma modifié) — un composant
   // en repo séparé n'est jamais un parent valide, cf. specs/T123.md §Comportement attendu #3.
   parentName: z.string().optional(),
+  component: componentInput,
 }
 
 const addObjectTypeInput = {
-  nodeName: z.string().min(1),
+  nodeName: nodeNameInput,
   objectType: objectTypeDefinitionSchema,
+  component: componentInput,
 }
 
 const addFieldInput = {
-  nodeName: z.string().min(1),
+  nodeName: nodeNameInput,
   typeName: z.string().min(1),
   field: schemaFieldSchema,
   /** GH196 — liste visée : champs de l'objet (défaut), champs d'exécution ou d'étape (types de test) ;
    *  GH371 — champs d'entrée d'une validation. */
   list: z.enum(['fields', 'runFields', 'stepFields', 'entryFields']).optional(),
+  component: componentInput,
 }
 
 const addStatusInput = {
-  nodeName: z.string().min(1),
+  nodeName: nodeNameInput,
   typeName: z.string().min(1),
   status: schemaStatusSchema,
+  component: componentInput,
 }
 
 const addLinkTypeInput = {
   linkType: linkTypeDefinitionSchema,
+  component: componentInput,
 }
 
 // ── GH371 — modification d'un type existant ────────────────────────────────────
 
 const typeTarget = {
-  nodeName: z.string().min(1),
+  nodeName: nodeNameInput,
   typeName: z.string().min(1),
+  component: componentInput,
 }
 
 /** `null` retire la clé du YAML. */
@@ -201,6 +225,7 @@ const updateLinkTypeInput = {
   defaultVisible: z.boolean().optional().describe('false retire la marque'),
   sourceRefs: z.array(z.string().min(1)).nullable().optional().describe('Remplace la liste ; null retire la restriction'),
   targetRefs: z.array(z.string().min(1)).nullable().optional().describe('Remplace la liste ; null retire la restriction'),
+  component: componentInput,
 }
 
 /**
@@ -262,6 +287,72 @@ async function runSchemaMutation(op: () => Promise<unknown>): Promise<SchemaMuta
 }
 
 /**
+ * GH488 — repo dont le schéma est modifié, et nœud visé dans ce schéma : le repo ouvert, ou le
+ * composant en repo séparé désigné par `component` ou par un `nodeName` égal à son nom de montage
+ * (sa racine). Un composant épinglé ou monté sous un nœud `readonly` est refusé (même règle que les
+ * objets, GH447).
+ */
+async function resolveSchemaTarget(
+  container: McpContainer,
+  dto: { component?: string; nodeName?: string },
+): Promise<{ scope: RepoScope; scopes: RepoScope[]; nodeName?: string }> {
+  const scopes = await workspaceScopes(container)
+  let scope = scopes[0]
+  let nodeName = dto.nodeName
+  if (dto.component) {
+    const found = scopes.find((s) => s.component === dto.component)
+    if (!found) {
+      throw new SchemaValidationError('NODE_NOT_FOUND', `Composant "${dto.component}" introuvable dans le workspace (cf. workspaceComponents de get_schema).`)
+    }
+    scope = found
+  } else if (nodeName) {
+    const mounted = scopes.find((s) => s.component === nodeName)
+    if (mounted) {
+      scope = mounted
+      nodeName = 'root'
+    }
+  }
+  if (await isScopeReadonly(container, scope)) {
+    throw new SchemaValidationError('NODE_READONLY', `Le composant "${scope.component}" est en lecture seule (épinglé, ou monté sous un nœud readonly) — écriture refusée.`)
+  }
+  return { scope, scopes, nodeName }
+}
+
+/**
+ * GH488 — exécute `op` sur le schéma visé par `dto` (`resolveSchemaTarget`) : `op` reçoit le repo
+ * de ce schéma et le dto sans `component`, `nodeName` ramené à un nœud de ce schéma.
+ */
+function onSchemaTarget<D extends { component?: string; nodeName?: string }>(
+  container: McpContainer,
+  dto: D,
+  op: (repoPath: string, local: Omit<D, 'component'>, scopes: RepoScope[]) => Promise<unknown>,
+): Promise<SchemaMutationToolResult> {
+  return runSchemaMutation(async () => {
+    const { component: _component, ...rest } = dto
+    const { scope, scopes, nodeName } = await resolveSchemaTarget(container, dto)
+    const local = (nodeName === undefined ? rest : { ...rest, nodeName }) as Omit<D, 'component'>
+    return op(scope.repoPath, local, scopes)
+  })
+}
+
+/**
+ * GH488 — règle 10 (prefix unique sur tout le projet) : `SchemaService.addObjectType` ne voit que le
+ * schéma du repo modifié ; les autres repos du workspace sont vérifiés ici.
+ */
+async function requirePrefixFreeInWorkspace(container: McpContainer, scopes: RepoScope[], repoPath: string, prefix?: string): Promise<void> {
+  if (!prefix) return
+  for (const other of scopes) {
+    if (repoKey(other.repoPath) === repoKey(repoPath)) continue
+    const schema = await container.schema.get(other.repoPath)
+    const owner = flattenSystemNodes(schema.nodes).find(({ node }) => node.objectTypes?.some((t) => t.prefix === prefix))
+    if (owner) {
+      const where = other.component ? `du composant "${other.component}"` : 'du repo racine'
+      throw new SchemaValidationError('PREFIX_TAKEN', `Le prefix "${prefix}" est déjà utilisé par un type ${where} (nœud "${owner.node.name}").`)
+    }
+  }
+}
+
+/**
  * GH384 — réponse de `update_status` / `remove_status` : le schéma résolu complet (plusieurs centaines
  * de lignes sur un vrai projet) sature le contexte de l'agent ; seul le type modifié est rendu, sauf
  * `includeSchema`.
@@ -269,23 +360,21 @@ async function runSchemaMutation(op: () => Promise<unknown>): Promise<SchemaMuta
 async function statusMutation(
   dto: { nodeName: string; typeName: string; includeSchema?: boolean },
   op: () => Promise<{ schema: ProjectSchema }>,
-): Promise<SchemaMutationToolResult> {
-  return runSchemaMutation(async () => {
-    const { schema, ...rest } = await op()
-    if (dto.includeSchema) return { schema, ...rest }
-    const type: ObjectTypeDefinition | undefined = findSystemNode(schema.nodes, dto.nodeName)?.objectTypes?.find(t => t.name === dto.typeName)
-    return { type, ...rest }
-  })
+) {
+  const { schema, ...rest } = await op()
+  if (dto.includeSchema) return { schema, ...rest }
+  const type: ObjectTypeDefinition | undefined = findSystemNode(schema.nodes, dto.nodeName)?.objectTypes?.find(t => t.name === dto.typeName)
+  return { type, ...rest }
 }
 
 /**
  * GH371 — ce process n'a pas de watcher : un objet créé ou modifié par l'application depuis le
  * dernier appel doit compter (STATUS_IN_USE) et être migré.
  */
-function freshenObjectIndexes(container: McpContainer): void {
-  container.reqIndex.invalidate(container.repoPath)
-  container.testsIndex.invalidate(container.repoPath)
-  container.issues.invalidate(container.repoPath)
+function freshenObjectIndexes(container: McpContainer, repoPath: string): void {
+  container.reqIndex.invalidate(repoPath)
+  container.testsIndex.invalidate(repoPath)
+  container.issues.invalidate(repoPath)
 }
 
 export function registerSchemaMutationTools(server: McpServer, container: McpContainer): void {
@@ -302,7 +391,7 @@ export function registerSchemaMutationTools(server: McpServer, container: McpCon
         'local désigné (profondeur non limitée) au lieu de l\'ajouter au niveau racine.',
       inputSchema: addComponentInput,
     },
-    async (dto) => runSchemaMutation(() => container.schema.addNode(container.repoPath, dto)),
+    async (dto) => onSchemaTarget(container, dto, (repoPath, local) => container.schema.addNode(repoPath, local)),
   )
 
   server.registerTool(
@@ -327,7 +416,10 @@ export function registerSchemaMutationTools(server: McpServer, container: McpCon
         "autres catégories.",
       inputSchema: addObjectTypeInput,
     },
-    async (dto) => runSchemaMutation(() => container.schema.addObjectType(container.repoPath, dto)),
+    async (dto) => onSchemaTarget(container, dto, async (repoPath, local, scopes) => {
+      await requirePrefixFreeInWorkspace(container, scopes, repoPath, local.objectType.prefix)
+      return container.schema.addObjectType(repoPath, local)
+    }),
   )
 
   server.registerTool(
@@ -342,7 +434,7 @@ export function registerSchemaMutationTools(server: McpServer, container: McpCon
         'champs d\'entrée ou sur le pseudo-champ `decision` et ses valeurs, sinon REQUIRED_WHEN_INVALID).',
       inputSchema: addFieldInput,
     },
-    async (dto) => runSchemaMutation(() => container.schema.addField(container.repoPath, dto)),
+    async (dto) => onSchemaTarget(container, dto, (repoPath, local) => container.schema.addField(repoPath, local)),
   )
 
   server.registerTool(
@@ -355,7 +447,7 @@ export function registerSchemaMutationTools(server: McpServer, container: McpCon
         'nom existe déjà dans ce type.',
       inputSchema: addStatusInput,
     },
-    async (dto) => runSchemaMutation(() => container.schema.addStatus(container.repoPath, dto)),
+    async (dto) => onSchemaTarget(container, dto, (repoPath, local) => container.schema.addStatus(repoPath, local)),
   )
 
   server.registerTool(
@@ -367,7 +459,7 @@ export function registerSchemaMutationTools(server: McpServer, container: McpCon
         "composant particulier. Refusé si un type de lien de ce nom existe déjà.",
       inputSchema: addLinkTypeInput,
     },
-    async (dto) => runSchemaMutation(() => container.schema.addLinkType(container.repoPath, dto)),
+    async (dto) => onSchemaTarget(container, dto, (repoPath, local) => container.schema.addLinkType(repoPath, local)),
   )
 
   server.registerTool(
@@ -380,7 +472,7 @@ export function registerSchemaMutationTools(server: McpServer, container: McpCon
         'attente existe (VALIDATION_TYPE_INVALID — update_decision déplace la marque).',
       inputSchema: addDecisionInput,
     },
-    async (dto) => runSchemaMutation(() => container.schema.addDecision(container.repoPath, dto)),
+    async (dto) => onSchemaTarget(container, dto, (repoPath, local) => container.schema.addDecision(repoPath, local)),
   )
 
   server.registerTool(
@@ -396,7 +488,7 @@ export function registerSchemaMutationTools(server: McpServer, container: McpCon
     },
     async (dto) => {
       requireSomeChange('update_decision', dto, ['to', 'label', 'color', 'isPending', 'proposesIssue'])
-      return runSchemaMutation(() => container.schema.updateDecision(container.repoPath, dto))
+      return onSchemaTarget(container, dto, (repoPath, local) => container.schema.updateDecision(repoPath, local))
     },
   )
 
@@ -410,7 +502,7 @@ export function registerSchemaMutationTools(server: McpServer, container: McpCon
         '(REQUIRED_WHEN_INVALID), introuvable (DECISION_NOT_FOUND).',
       inputSchema: removeDecisionInput,
     },
-    async (dto) => runSchemaMutation(() => container.schema.removeDecision(container.repoPath, dto)),
+    async (dto) => onSchemaTarget(container, dto, (repoPath, local) => container.schema.removeDecision(repoPath, local)),
   )
 
   server.registerTool(
@@ -423,7 +515,7 @@ export function registerSchemaMutationTools(server: McpServer, container: McpCon
         "(VALIDATION_TYPE_INVALID). Aucun objet modifié. Type campagne (statuts fixes) : STATUS_LIST_INVALID.",
       inputSchema: reorderStatusesInput,
     },
-    async (dto) => runSchemaMutation(() => container.schema.reorderStatuses(container.repoPath, dto)),
+    async (dto) => onSchemaTarget(container, dto, (repoPath, local) => container.schema.reorderStatuses(repoPath, local)),
   )
 
   server.registerTool(
@@ -444,8 +536,10 @@ export function registerSchemaMutationTools(server: McpServer, container: McpCon
     },
     async (dto) => {
       requireSomeChange('update_status', dto, ['to', 'label', 'color', 'isApproval', 'isTerminal'])
-      freshenObjectIndexes(container)
-      return statusMutation(dto, () => container.schema.updateStatus(container.repoPath, dto, container.fieldRename))
+      return onSchemaTarget(container, dto, (repoPath, local) => {
+        freshenObjectIndexes(container, repoPath)
+        return statusMutation(local, () => container.schema.updateStatus(repoPath, local, container.fieldRename))
+      })
     },
   )
 
@@ -464,8 +558,10 @@ export function registerSchemaMutationTools(server: McpServer, container: McpCon
       inputSchema: removeStatusInput,
     },
     async (dto) => {
-      freshenObjectIndexes(container)
-      return statusMutation(dto, () => container.schema.removeStatus(container.repoPath, dto, container.fieldRename))
+      return onSchemaTarget(container, dto, (repoPath, local) => {
+        freshenObjectIndexes(container, repoPath)
+        return statusMutation(local, () => container.schema.removeStatus(repoPath, local, container.fieldRename))
+      })
     },
   )
 
@@ -484,8 +580,10 @@ export function registerSchemaMutationTools(server: McpServer, container: McpCon
     },
     async (dto) => {
       requireSomeChange('update_link_type', dto, ['labelSourceToTarget', 'labelTargetToSource', 'defaultVisible', 'sourceRefs', 'targetRefs'])
-      freshenObjectIndexes(container)
-      return runSchemaMutation(() => container.schema.updateLinkType(container.repoPath, dto, (next) => linksBrokenBy(container, next)))
+      return onSchemaTarget(container, dto, (repoPath, local) => {
+        freshenObjectIndexes(container, repoPath)
+        return container.schema.updateLinkType(repoPath, local, (next) => linksBrokenBy(container, next))
+      })
     },
   )
 
@@ -502,7 +600,7 @@ export function registerSchemaMutationTools(server: McpServer, container: McpCon
     },
     async (dto) => {
       requireSomeChange('update_object_type', dto, ['label', 'color', 'displayIdField', 'trackStatusHistory'])
-      return runSchemaMutation(() => container.schema.updateObjectType(container.repoPath, dto))
+      return onSchemaTarget(container, dto, (repoPath, local) => container.schema.updateObjectType(repoPath, local))
     },
   )
 }

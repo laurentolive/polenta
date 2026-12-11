@@ -23,7 +23,7 @@ import { ElementPreviewPopup } from '../element/ElementPreviewPopup'
 import { UpdateInstallingOverlay } from './UpdateInstallingOverlay'
 import { EXECUTIONS_PATH } from '../../lib/executionsRoute'
 
-export type Panel = 'account' | 'project' | 'search' | 'version' | 'requirements' | 'tests' | 'campaigns' | 'issues' | 'validation' | 'dashboard' | 'parameters' | 'merge'
+export type Panel = 'account' | 'project' | 'search' | 'versions' | 'version' | 'requirements' | 'tests' | 'campaigns' | 'issues' | 'validation' | 'dashboard' | 'parameters' | 'merge'
 
 const SIDEBAR_ONLY_PANELS: Panel[] = ['account']
 
@@ -65,16 +65,18 @@ export function deducePanel(pathname: string, category?: string): Panel {
   // GH233 — pendant une résolution de conflits : « Fichiers en conflit » (pas d'icône dédiée).
   if (pathname === '/merge-resolve') return 'merge'
 
+  // GH480 — Versions produit (GH201 : accueil, backlog, page d'une version) et « Impact à vérifier ».
+  if (pathname === '/revalidation' || isProductVersionsPath(pathname)) return 'versions'
+
+  // GH480 — Modifications (gestion de configuration). Même liste que `terminalShortcut.ts`.
   if (
     pathname === '/graph' ||
     pathname === '/diff' ||
     pathname === '/version-diff' ||
     pathname === '/versioning' ||
     pathname === '/local-impact' ||
-    pathname === '/revalidation' ||
     pathname === '/baseline' ||
-    // GH201 — sous-panneau « Produit » : accueil, backlog, page d'une version.
-    isProductVersionsPath(pathname)
+    pathname === '/to-publish'
   ) {
     return 'version'
   }
@@ -117,6 +119,12 @@ export function AppLayout() {
     }
   }, [routePanel, pathname, search])
 
+  // GH480 — panneau Versions produit : dernière page (accueil, backlog, version, « Impact à vérifier »).
+  const [lastProductRoute, setLastProductRoute] = useState<{ pathname: string; search: string } | null>(null)
+  useEffect(() => {
+    if (routePanel === 'versions') setLastProductRoute({ pathname, search: search ?? '' })
+  }, [routePanel, pathname, search])
+
   // T109: même mécanisme pour le panneau "Suivi" (dashboard/query) — sans ça, cliquer sur
   // Suivi retombait toujours sur /query, quel que soit ce qui était affiché avant (un
   // dashboard bien chargé, cf. retour utilisateur), au lieu de restaurer la sous-vue quittée.
@@ -143,6 +151,7 @@ export function AppLayout() {
 
   useEffect(() => {
     setLastVersionRoute(null)
+    setLastProductRoute(null)
     setLastDashboardRoute(null)
     setLastValidationRoute(null)
   }, [currentProjectId])
@@ -238,11 +247,8 @@ export function AppLayout() {
               navigate({ to: '/baseline', search: { projectId: currentProjectId } })
               break
             case '/local-impact':
-            case '/revalidation':
+            case '/to-publish':
               navigate({ to: lastVersionRoute.pathname, search: { projectId: currentProjectId } })
-              break
-            case '/versions':
-              navigate({ to: '/versions', search: { projectId: currentProjectId } })
               break
             case '/version-diff':
               navigate({
@@ -261,14 +267,16 @@ export function AppLayout() {
               navigate({ to: '/graph', search: { projectId: currentProjectId, sha: params.get('sha') ?? undefined } })
               break
             default:
-              // GH201 — page d'une version ou backlog : retour à la même page.
-              if (lastVersionRoute && isProductVersionsPath(lastVersionRoute.pathname)) {
-                router.history.push(`${lastVersionRoute.pathname}${lastVersionRoute.search}`)
-                break
-              }
-              // GH289 — sans sous-vue mémorisée, le panneau Version s'ouvre sur la version produit.
-              navigate({ to: '/versions', search: { projectId: currentProjectId } })
+              // GH480 — sans sous-vue mémorisée, Modifications s'ouvre sur le graphe des versions.
+              navigate({ to: '/graph', search: { projectId: currentProjectId, sha: undefined } })
           }
+        }
+        break
+      case 'versions':
+        if (currentProjectId) {
+          // GH201 / GH480 — retour à la même page (version, backlog, « Impact à vérifier »), sinon l'accueil.
+          if (lastProductRoute) router.history.push(`${lastProductRoute.pathname}${lastProductRoute.search}`)
+          else navigate({ to: '/versions', search: { projectId: currentProjectId } })
         }
         break
       case 'campaigns':

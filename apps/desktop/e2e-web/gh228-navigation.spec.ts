@@ -48,7 +48,7 @@ test('E1/E2 — vue système dans l\'URL : Précédent / Suivant au clavier, lie
   const item = param('item')
   expect(item).toBeTruthy()
   // Pas s.openView : son Échap quitterait l'Édition (une page de plus dans l'historique).
-  await activityBar(s.page).and(s.page.locator('[title="Version"]')).click()
+  await activityBar(s.page).and(s.page.locator('[title="Modifications"]')).click()
   await expect.poll(() => new URL(s.page.url()).pathname).not.toBe('/product')
 
   await press('Alt+ArrowLeft')
@@ -68,7 +68,7 @@ test('E1/E2 — vue système dans l\'URL : Précédent / Suivant au clavier, lie
   // E2 — l'URL suffit à réafficher l'Édition de l'élément (lien collé depuis une autre page ; depuis
   // GH342, un rechargement ou un lien direct ouvre aussi cette page).
   const url = s.page.url()
-  await activityBar(s.page).and(s.page.locator('[title="Version"]')).click()
+  await activityBar(s.page).and(s.page.locator('[title="Modifications"]')).click()
   await expect.poll(() => new URL(s.page.url()).pathname).not.toBe('/product')
   await goto(url)
   await expectEditing(item!)
@@ -101,7 +101,7 @@ test('E3/E4 — boutons grisés selon l\'historique, onglets indépendants', asy
 test('E5 — page modifiée : popup, Rester garde la saisie, Quitter n\'enregistre pas', async () => {
   const [model] = await s.invoke<Array<{ objectTypeRef: string }>>('requirements:list', s.project.localPath)
   const req = await s.invoke<{ id: string }>('requirements:create', s.project.localPath, { objectTypeRef: model.objectTypeRef, title: 'GH228 E5' })
-  await s.openView('Version')
+  await s.openView('Modifications')
   await s.openView('Exigences')
   await goto(s.projectUrl(`/req/${req.id}`, { repoPath: s.project.localPath }))
 
@@ -146,7 +146,7 @@ test('E6 — boutons latéraux de la souris', async () => {
 })
 
 test('E7 — clic droit sur Précédent : historique, saut direct', async () => {
-  await s.openView('Version')
+  await s.openView('Modifications')
   await s.openView('Exigences')
   await s.page.getByTitle('Vue tableau').click()
   await expectView('excel')

@@ -29,7 +29,8 @@
       "issues": "Issues",
       "parameters": "Paramètres",
       "search": "Recherche",
-      "version": "Version",
+      "productVersions": "Versions produit",
+      "modifications": "Modifications",
       "menu": {
         "hide": "Masquer « {{label}} »",
         "reset": "Réinitialiser la disposition"
@@ -420,7 +421,8 @@
       "campaignCountFiltered_other": "{{visible}}/{{total}} campagnes"
     },
     "version": {
-      "title": "Version",
+      "title": "Modifications",
+      "toPublish": "À publier",
       "compareTitle": "Comparer",
       "readonlyTooltip": "État figé — aucune branche extraite",
       "baselines": "Baselines",
@@ -485,7 +487,7 @@
       "refreshError": "Erreur lors du rafraîchissement",
       "refreshBlockedDirty": "Committez ou annulez d'abord les modifications en attente pour rafraîchir",
       "staged": "Stagés",
-      "modifications": "Modifications",
+      "modifications": "Fichiers modifiés",
       "commitEllipsis": "Committer…",
       "unstageAll": "Désindexer tout",
       "stageAll": "Tout stager",
@@ -3085,5 +3087,17 @@
     },
     "stepComment": "Commentaire",
     "runLabel": "Exécution"
+  },
+  "topublish": {
+    "nothing": "Rien à publier",
+    "fileCount_one": "{{count}} fichier",
+    "fileCount_other": "{{count}} fichiers",
+    "expandAll": "Tout déplier",
+    "collapseAll": "Tout replier",
+    "open": "Ouvrir",
+    "appFiles": "Fichiers de l'application",
+    "loadError": "Lecture impossible : {{message}}",
+    "collapse": "Replier",
+    "expand": "Déplier"
   }
 }

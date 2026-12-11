@@ -3,6 +3,7 @@ import { AccountPanel } from '../sidebar/AccountPanel'
 import { ProjectPanel } from '../sidebar/ProjectPanel'
 import { SearchPanel } from '../sidebar/SearchPanel'
 import { VersionPanel } from '../sidebar/VersionPanel'
+import { ProductVersionsSidebar } from '../sidebar/ProductVersionsSidebar'
 import { ValidationPanel } from '../sidebar/ValidationPanel'
 import { SystemPanel } from '../sidebar/SystemPanel'
 import { DashboardPanel } from '../sidebar/DashboardPanel'
@@ -30,6 +31,7 @@ export function Sidebar({ activePanel, currentProjectId, width, collapsed }: Pro
       {activePanel === 'search'  && currentProjectId && (
         <SearchPanel currentProjectId={currentProjectId} projectId={currentProjectId} />
       )}
+      {activePanel === 'versions' && currentProjectId && <ProductVersionsSidebar projectId={currentProjectId} />}
       {activePanel === 'version' && currentProjectId && (
         <VersionPanel currentProjectId={currentProjectId} projectId={currentProjectId} />
       )}

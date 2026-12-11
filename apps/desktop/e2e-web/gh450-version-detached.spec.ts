@@ -19,7 +19,7 @@ const comboOf = (label: string) =>
 
 test('GH450-1 — composant détaché : « détaché » + avertissement ; produit sur sa branche : inchangé', async () => {
   // « Pompe de vidange » (démo) : pin v2.0, checkouté sur ce tag (detached HEAD).
-  await s.openView('Version')
+  await s.openView('Modifications')
   // Hors de la vue « Version produit » (/versions) : l'arbre des dépôts s'affiche.
   await s.page.evaluate(u => {
     history.pushState({}, '', u)

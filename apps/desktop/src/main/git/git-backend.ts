@@ -597,6 +597,43 @@ export class GitBackend {
     return parseNameStatus(splitZ((await this.run(args)).stdout))
   }
 
+  /**
+   * GH480 — fichiers suivis qui diffèrent de `base` (`null` = arbre vide) dans le répertoire de travail :
+   * commits non fusionnés et modifications non commitées confondus. Lignes ajoutées / supprimées
+   * (`null` pour un binaire). Les fichiers non suivis ne sont pas inclus (voir `untrackedFiles`).
+   */
+  async diffWorktreeFiles(base: string | null): Promise<{ path: string; marker: 'A' | 'M' | 'D'; added: number | null; removed: number | null }[]> {
+    const EMPTY = '4b825dc642cb6eb9a060e54bf8d69288fbee4904'
+    const rev = base ?? EMPTY
+    const [names, stats] = await Promise.all([
+      this.run(['diff', '--name-status', '--no-renames', '-z', rev, '--']),
+      this.run(['diff', '--numstat', '--no-renames', '-z', rev, '--']),
+    ])
+    const counts = new Map<string, { added: number | null; removed: number | null }>()
+    const parts = splitZ(stats.stdout)
+    for (const rec of parts) {
+      const tab1 = rec.indexOf('\t')
+      const tab2 = tab1 < 0 ? -1 : rec.indexOf('\t', tab1 + 1)
+      if (tab2 < 0) continue
+      const added = rec.slice(0, tab1)
+      const removed = rec.slice(tab1 + 1, tab2)
+      const path = rec.slice(tab2 + 1)
+      counts.set(path, { added: added === '-' ? null : Number(added), removed: removed === '-' ? null : Number(removed) })
+    }
+    return parseNameStatus(splitZ(names.stdout))
+      .map(e => ({
+        path: e.path,
+        marker: (e.status === 'A' ? 'A' : e.status === 'D' ? 'D' : 'M') as 'A' | 'M' | 'D',
+        added: counts.get(e.path)?.added ?? null,
+        removed: counts.get(e.path)?.removed ?? null,
+      }))
+  }
+
+  /** GH480 — fichiers non suivis (hors ignorés) du répertoire de travail. */
+  async untrackedFiles(): Promise<string[]> {
+    return splitZ((await this.run(['ls-files', '--others', '--exclude-standard', '-z'])).stdout)
+  }
+
   /** **Seule définition de « modification locale »** (GH336 C) : statut du working directory et de l'index. */
   async status(opts: { prefixes?: string[]; ignored?: boolean } = {}): Promise<StatusEntry[]> {
     const args = ['status', '--porcelain=v2', '-z', '--untracked-files=all', '--no-renames']

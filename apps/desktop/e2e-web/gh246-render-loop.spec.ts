@@ -61,7 +61,7 @@ test('GH246-1 — vue Tableau : toutes les lignes sont rendues au-delà des 50 p
   await expect.poll(() => s.page.locator('tr[data-node-id]').count(), { timeout: 20_000 }).toBeGreaterThan(EXTRA_ROWS)
 })
 
-for (const view of ['Suivi', 'Exigences', 'Tests', 'Campagnes', 'Paramètres', 'Version']) {
+for (const view of ['Suivi', 'Exigences', 'Tests', 'Campagnes', 'Paramètres', 'Modifications', 'Versions produit']) {
   test(`GH246-2 — thread au repos sur la vue ${view}`, async () => {
     await s.openView(view)
     await s.page.waitForLoadState('networkidle')

@@ -14,6 +14,7 @@ import { Route as VersionsRouteImport } from './routes/versions'
 import { Route as VersioningRouteImport } from './routes/versioning'
 import { Route as VersionDiffRouteImport } from './routes/version-diff'
 import { Route as ValidationsRouteImport } from './routes/validations'
+import { Route as ToPublishRouteImport } from './routes/to-publish'
 import { Route as TestsRouteImport } from './routes/tests'
 import { Route as SearchRouteImport } from './routes/search'
 import { Route as SchemaRouteImport } from './routes/schema'
@@ -81,6 +82,11 @@ const VersionDiffRoute = VersionDiffRouteImport.update({
 const ValidationsRoute = ValidationsRouteImport.update({
   id: '/validations',
   path: '/validations',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ToPublishRoute = ToPublishRouteImport.update({
+  id: '/to-publish',
+  path: '/to-publish',
   getParentRoute: () => rootRouteImport,
 } as any)
 const TestsRoute = TestsRouteImport.update({
@@ -325,6 +331,7 @@ export interface FileRoutesByFullPath {
   '/schema': typeof SchemaRoute
   '/search': typeof SearchRoute
   '/tests': typeof TestsRoute
+  '/to-publish': typeof ToPublishRoute
   '/validations': typeof ValidationsRoute
   '/version-diff': typeof VersionDiffRoute
   '/versioning': typeof VersioningRoute
@@ -375,6 +382,7 @@ export interface FileRoutesByTo {
   '/schema': typeof SchemaRoute
   '/search': typeof SearchRoute
   '/tests': typeof TestsRoute
+  '/to-publish': typeof ToPublishRoute
   '/validations': typeof ValidationsRoute
   '/version-diff': typeof VersionDiffRoute
   '/versioning': typeof VersioningRoute
@@ -426,6 +434,7 @@ export interface FileRoutesById {
   '/schema': typeof SchemaRoute
   '/search': typeof SearchRoute
   '/tests': typeof TestsRoute
+  '/to-publish': typeof ToPublishRoute
   '/validations': typeof ValidationsRoute
   '/version-diff': typeof VersionDiffRoute
   '/versioning': typeof VersioningRoute
@@ -478,6 +487,7 @@ export interface FileRouteTypes {
     | '/schema'
     | '/search'
     | '/tests'
+    | '/to-publish'
     | '/validations'
     | '/version-diff'
     | '/versioning'
@@ -528,6 +538,7 @@ export interface FileRouteTypes {
     | '/schema'
     | '/search'
     | '/tests'
+    | '/to-publish'
     | '/validations'
     | '/version-diff'
     | '/versioning'
@@ -578,6 +589,7 @@ export interface FileRouteTypes {
     | '/schema'
     | '/search'
     | '/tests'
+    | '/to-publish'
     | '/validations'
     | '/version-diff'
     | '/versioning'
@@ -629,6 +641,7 @@ export interface RootRouteChildren {
   SchemaRoute: typeof SchemaRoute
   SearchRoute: typeof SearchRoute
   TestsRoute: typeof TestsRoute
+  ToPublishRoute: typeof ToPublishRoute
   ValidationsRoute: typeof ValidationsRoute
   VersionDiffRoute: typeof VersionDiffRoute
   VersioningRoute: typeof VersioningRoute
@@ -691,6 +704,13 @@ declare module '@tanstack/react-router' {
       path: '/validations'
       fullPath: '/validations'
       preLoaderRoute: typeof ValidationsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/to-publish': {
+      id: '/to-publish'
+      path: '/to-publish'
+      fullPath: '/to-publish'
+      preLoaderRoute: typeof ToPublishRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/tests': {
@@ -1021,6 +1041,7 @@ const rootRouteChildren: RootRouteChildren = {
   SchemaRoute: SchemaRoute,
   SearchRoute: SearchRoute,
   TestsRoute: TestsRoute,
+  ToPublishRoute: ToPublishRoute,
   ValidationsRoute: ValidationsRoute,
   VersionDiffRoute: VersionDiffRoute,
   VersioningRoute: VersioningRoute,

@@ -223,6 +223,20 @@ export interface MissingLinksResult {
   revalidationItems: RevalidationItem[]
 }
 
+/** GH480 — un fichier de « À publier ». `added`/`removed` : `null` pour un binaire ou un fichier non compté. */
+export interface PublishChangeFile {
+  path: string
+  marker: 'A' | 'M' | 'D'
+  added: number | null
+  removed: number | null
+}
+
+/** GH480 — `base` : point de départ sur l'intégration (sha), `null` s'il n'existe pas. */
+export interface PublishChanges {
+  base: string | null
+  files: PublishChangeFile[]
+}
+
 export interface SyncFileStatus {
   path: string
   marker: 'M' | 'A' | 'D'
@@ -803,6 +817,8 @@ export interface ApiClient {
     rebase(repoPath: string, onto: string): Promise<void>
     diffBetween(repoPath: string, sha1: string, sha2: string): Promise<SyncFileStatus[]>
     diffFileBetween(repoPath: string, sha1: string, sha2: string, filepath: string): Promise<FileDiffContents>
+    /** GH480 — « À publier » : fichiers du point de départ sur `integrationBranch` jusqu'au répertoire de travail. */
+    publishChanges(repoPath: string, integrationBranch: string): Promise<PublishChanges>
     /** GH200 — élément entre sa version de départ (`null` : création) et un commit (`null` : disque). */
     diffElement(repoPath: string, filepath: string, baseSha: string | null, newSha: string | null): Promise<FileDiffContents>
     resolveRefs(repoPath: string): Promise<GitRef[]>

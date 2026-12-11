@@ -400,7 +400,7 @@ test('E13 — Exigences : position reprise par la barre d\'activité, sans peind
   await s.openView('Exigences')
   await expect.poll(() => new URL(s.page.url()).pathname).not.toContain('/version/')
   await startSampling(releasedId)
-  await s.openView('Version')
+  await s.openView('Versions produit')
   await expect.poll(() => new URL(s.page.url()).pathname).toContain('/version/')
   await expectRestored(p)
 })

@@ -1,6 +1,6 @@
 import { useCallback, useMemo, useRef, useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
-import { User, Settings, Search, GitBranch, ClipboardList, FlaskConical, Rocket, PieChart, Variable, Bug, ShieldCheck } from 'lucide-react'
+import { User, Settings, Search, GitBranch, Package, ClipboardList, FlaskConical, Rocket, PieChart, Variable, Bug, ShieldCheck } from 'lucide-react'
 import type { Panel } from './AppLayout'
 import { UpdateBadge } from './UpdateBadge'
 import { ActivityBarMenu } from './ActivityBarMenu'
@@ -32,7 +32,10 @@ const PANELS: {
   { id: 'validation', icon: <ShieldCheck size={20} />, labelKey: 'layout.activityBar.validation', requiresProject: true },
   { id: 'parameters',   icon: <Variable size={20} />,       labelKey: 'layout.activityBar.parameters',   requiresProject: true },
   { id: 'search',  icon: <Search size={20} />,     labelKey: 'layout.activityBar.search', requiresProject: true },
-  { id: 'version', icon: <GitBranch size={20} />,  labelKey: 'layout.activityBar.version',   requiresProject: true },
+  // GH480 — versions produit et gestion de configuration (« Modifications ») : deux panneaux. L'id
+  // `version` reste celui de Modifications (ordre et masquage enregistrés, GH56).
+  { id: 'versions', icon: <Package size={20} />,  labelKey: 'layout.activityBar.productVersions', requiresProject: true },
+  { id: 'version', icon: <GitBranch size={20} />,  labelKey: 'layout.activityBar.modifications',   requiresProject: true },
 ]
 
 const DEFAULT_ORDER = PANELS.map(p => p.id)

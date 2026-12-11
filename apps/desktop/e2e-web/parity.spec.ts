@@ -67,7 +67,7 @@ test('P-3 — publier puis créer une baseline', async () => {
   await publish(s.page, 'E2E : parité avant baseline')
   await expect.poll(() => remoteLog('%H'), { timeout: 60_000 }).not.toBe(before)
 
-  await s.openView('Version')
+  await s.openView('Modifications')
   await s.page.getByRole('button', { name: 'Baselines' }).click()
   await s.page.getByRole('button', { name: 'Rafraîchir' }).click()
   await expect(s.page.getByText('Création bloquée')).toHaveCount(0)

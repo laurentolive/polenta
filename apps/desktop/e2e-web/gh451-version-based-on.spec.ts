@@ -65,8 +65,7 @@ test('E2 — la descendante n\'est pas proposée comme base', async () => {
 
 test('E3 — boîte « Nouvelle version » : les versions en cours sont proposées', async () => {
   const p = s.page
-  await s.openView('Version')
-  await p.getByTestId('version-product-button').click()
+  await s.openView('Versions produit')
   await expect(p.getByTestId('product-versions-panel')).toBeVisible()
   await p.getByTestId('new-version').click()
   const select = p.getByTestId('new-version-based-on')

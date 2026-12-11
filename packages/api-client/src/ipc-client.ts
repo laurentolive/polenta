@@ -221,6 +221,7 @@ export function createIpcClient(
       rebase: (p, onto) => invoke('sync:rebase', p, onto),
       diffBetween: (p, sha1, sha2) => invoke('sync:diff-between', p, sha1, sha2),
       diffFileBetween: (p, sha1, sha2, filepath) => invoke('sync:diff-file-between', p, sha1, sha2, filepath),
+      publishChanges: (p, integrationBranch) => invoke('sync:publish-changes', p, integrationBranch),
       diffElement: (p, filepath, baseSha, newSha) => invoke('sync:diff-element', p, filepath, baseSha, newSha),
       resolveRefs: (p) => invoke('sync:resolve-refs', p),
     },

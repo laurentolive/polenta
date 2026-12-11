@@ -719,6 +719,8 @@
       "descriptionPlaceholder": "Description optionnelle",
       "schemaLoadingRetry": "Certains repos du workspace sont encore en cours de chargement — réessayez dans un instant pour garantir la validation du préfixe.",
       "parseError": "Erreur de parsing dans \"{{repoName}}\" : {{error}}",
+      "fetchFailed": "Impossible de récupérer \"{{repoName}}\" : {{error}}",
+      "retry": "Réessayer",
       "moveElementCascadePartialFailure": "L'élément a été déplacé, mais {{count}} exigence(s)/test(s) qui le référençaient n'ont pas pu être mis à jour — voir la console pour le détail.",
       "moveElementStale": "Cet élément a changé avant la fin du déplacement — merci de recommencer le glisser-déposer.",
       "nameAlreadyUsed": "Ce nom est déjà utilisé dans ce repo ou ce workspace.",
@@ -945,7 +947,9 @@
       "undo": "Annuler (Ctrl+Z)",
       "redo": "Rétablir (Ctrl+Y)",
       "tableView": "Vue tableau",
-      "documentView": "Vue document"
+      "documentView": "Vue document",
+      "expandAll": "Tout déplier",
+      "collapseAll": "Tout replier"
     },
     "editView": {
       "approvedLocked": "Approuvé : le contenu est verrouillé. Changez le statut (réouverture) pour le modifier.",

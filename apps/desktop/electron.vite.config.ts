@@ -4,6 +4,7 @@ import { TanStackRouterVite } from '@tanstack/router-vite-plugin'
 import { resolve } from 'path'
 import { loadBrand } from './scripts/brand'
 import { brandPlugin } from './scripts/vite-brand-plugin'
+import { cspMetaPlugin } from './scripts/vite-csp-plugin'
 import { scriptWorkerPlugin } from './scripts/script-worker-build'
 import { appVersion } from './scripts/app-version'
 
@@ -101,6 +102,7 @@ export default defineConfig({
       }),
       react(),
       brandPlugin(brand),
+      cspMetaPlugin(), // GH88 — meta CSP du build, en phase 2 seulement
     ],
     root: './src/renderer',
     resolve: {

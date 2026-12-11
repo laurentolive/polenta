@@ -69,6 +69,8 @@ export interface WorkspaceTreeParseErrorResult {
   error: string
   /** GH30 — see `WorkspaceOpenResult`: the remote refused the clone/fetch (HTTP 401/403/404). */
   remoteAccess?: boolean
+  /** GH482 — see `WorkspaceOpenResult`: the clone/fetch failed for another reason (retry offered). */
+  fetchFailed?: boolean
 }
 
 export interface WorkspaceTreeCycleResult {
@@ -233,10 +235,12 @@ export class WorkspaceTreeService {
                   : `Dépôt introuvable ou accès refusé pour "${name}" (${node.url}, HTTP ${statusCode}) : vérifiez que votre compte a accès à ce dépôt et que votre token a la bonne portée (scope « repo », ou dépôt inclus dans un token fine-grained).`,
             }
           }
-          // Non-fatal: report as a parse-error so the rest is usable
+          // Non-fatal: report as a parse-error so the rest is usable — flagged as a failed
+          // clone/fetch (GH482), not a parse failure: the screen says so and offers a retry.
           return {
             status: 'parse-error',
             repoName: name,
+            fetchFailed: true,
             error: err instanceof Error ? err.message : String(err),
           }
         }

@@ -488,8 +488,8 @@ export class SchemaService {
    * 10 de CLAUDE.md. Limite connue (cf. `specs/T122-sprint3.md`) : ce scan ne porte
    * que sur `schema.nodes` DU REPO COURANT — les prefixes utilisés par un vrai
    * composant en repo séparé (nom de montage, dont le `schema.yaml` vit dans un autre
-   * repo, non chargé ici) ne sont pas visibles, exactement comme le reste du serveur
-   * MCP de ce ticket (mode mono-repo par défaut, cf. specs/T122-design.md §2.3).
+   * repo, non chargé ici) ne sont pas visibles ici : l'outil MCP `add_object_type` vérifie
+   * les autres repos du workspace avant d'appeler cette méthode (GH488).
    */
   async addObjectType(
     repoPath: string,

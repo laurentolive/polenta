@@ -37,6 +37,7 @@ import { buildFilterRegex, NO_FILTER_OPTIONS, type FilterOptions } from '../../l
 import { groupState, toggleGroup, type GroupState } from '../grid/rowSelection'
 import { useRowSelection } from '../grid/useRowSelection'
 import { useColumnFilters } from '../grid/useColumnFilters'
+import { FoldAllButton } from './FoldAllButton'
 import { ColumnFilterPopover } from '../grid/ColumnFilterPopover'
 import { useColumnLayout } from '../grid/useColumnLayout'
 import { autoWidth, maxAutoWidth } from '../grid/columnLayout'
@@ -2275,7 +2276,14 @@ function ExcelViewInner({
               <th
                 className="border border-edge w-8 bg-hover"
                 style={freezeColCount > 0 ? { position: 'sticky', left: 0, zIndex: 3 } : undefined}
-              />
+              >
+                {/* GH478 — tout déplier / tout replier ; rien en liste plate (titres masqués, T162). */}
+                {!foldersHidden && (
+                  <div className="flex justify-center">
+                    <FoldAllButton root={root} collapsed={collapsedFolderIds} onChange={onCollapsedFoldersChange} />
+                  </div>
+                )}
+              </th>
             )}
             {selection && (
               <th

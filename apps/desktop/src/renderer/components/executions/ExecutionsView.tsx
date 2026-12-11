@@ -6,7 +6,7 @@ import { Eye, FileText, Grid3x3 } from 'lucide-react'
 import type { ExecutionHistory, ExecutionHistoryRow } from '@polenta/types'
 import { api } from '../../api'
 import { useSystemView } from '../../contexts/SystemViewContext'
-import { useSetTabTitle } from '../../contexts/TabsContext'
+import { useOptionalTabs, useSetTabTitle } from '../../contexts/TabsContext'
 import { decodeProjectId } from '../../lib/projectId'
 import { NO_FILTER_OPTIONS } from '../../lib/textFilter'
 import { EXECUTIONS_PATH, type ExecutionsSearch, type ExecutionsViewMode } from '../../lib/executionsRoute'
@@ -77,9 +77,10 @@ export function ExecutionsView({ search }: { search: ExecutionsSearch }) {
   const history = data ?? EMPTY_HISTORY
 
   // Filtres de la vue : partagés Tableau / Document, préremplis par l'URL, remis à zéro sur un autre
-  // type ou un autre repo, jamais persistés (GH389).
+  // type, un autre repo ou un autre onglet (GH479), jamais persistés (GH389).
   const [filters, setFilters] = useState<ColumnFilters>(() => campaignFilter(search.campaign))
-  const scopeKey = `${repoPath}\n${typeKey}\n${search.campaign ?? ''}`
+  const tabId = useOptionalTabs()?.activeTabId ?? ''
+  const scopeKey = `${repoPath}\n${typeKey}\n${search.campaign ?? ''}\n${tabId}`
   const lastScope = useRef(scopeKey)
   useEffect(() => {
     if (lastScope.current === scopeKey) return

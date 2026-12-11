@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest'
 
 import { startLoopbackCallback } from './loopback-callback'
 import { SsoLoginError } from './forgejo-sso'
+import { INFO_PAGE_CSP, serializeCsp } from '../../../shared/csp'
 
 /** Requête GET sur l'URL de retour ; renvoie le statut, sans lever sur un refus. */
 function hit(url: string): Promise<number> {
@@ -33,6 +34,18 @@ describe('serveur de retour loopback (GH51)', () => {
     expect(status).toBe(200)
     await expect(cb.result).resolves.toEqual({ code: 'c-1', state: 's-1' })
     expect(await refused(cb.redirectUri)).toBe(true)
+  })
+
+  it('GH88 (AC12) — la page de retour porte la politique « page d’information »', async () => {
+    const cb = await startLoopbackCallback({ timeoutMs: 60_000 })
+    const csp = await new Promise<string | undefined>((resolve, reject) => {
+      http.get(`${cb.redirectUri}?code=c&state=s`, res => {
+        res.resume()
+        resolve(res.headers['content-security-policy'] as string | undefined)
+      }).on('error', reject)
+    })
+    expect(csp).toBe(serializeCsp(INFO_PAGE_CSP))
+    await cb.result
   })
 
   it('retour d’erreur (access_denied) remis tel quel', async () => {

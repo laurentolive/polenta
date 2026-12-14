@@ -37,6 +37,7 @@ import { DEFAULT_OBJECT_TITLE, findSystemNode, flattenSystemNodes } from '@polen
 import type { FilterOptions } from '../lib/textFilter'
 import { typeChoiceLabel } from '../lib/typeLabels'
 import { EXECUTIONS_PATH } from '../lib/executionsRoute'
+import { refreshTreeFromDisk } from '../lib/treeRefresh'
 
 // ── Types ─────────────────────────────────────────────────────────────────────
 
@@ -603,7 +604,7 @@ export function SystemViewProvider({ children, currentProjectId }: ProviderProps
     enabled: !!repoPath && !!effectiveNodeId && !!effectiveTypeId,
   })
 
-  const { root, setRoot, canUndo, canRedo, undo, redo, resetRoot } = useTreeState([])
+  const { root, setRoot, canUndo, canRedo, undo, redo, resetRoot, refreshRoot } = useTreeState([])
 
   // ── T164 — "goto" dans la vue document ─────────────────────────────────────
   // Déclaré ici (avant l'effet [treeData] qui le réinitialise sur changement de nœud/type).
@@ -622,11 +623,23 @@ export function SystemViewProvider({ children, currentProjectId }: ProviderProps
   const [rootKey, setRootKey] = useState('')
   const [syncedTreeData, setSyncedTreeData] = useState<typeof treeData>(undefined)
   if (treeData && treeData !== syncedTreeData) {
+    const prevDisk = syncedTreeData?.root
     setSyncedTreeData(treeData)
     const key = `${effectiveNodeId}|${effectiveTypeId}`
-    savedRootRef.current = treeData.root ?? []
-    const disk = JSON.stringify(treeData.root ?? [])
-    if (key !== rootKey || disk === JSON.stringify(root)) baseRootRef.current = disk
+    const nextDisk = treeData.root ?? []
+    savedRootRef.current = nextDisk
+    const disk = JSON.stringify(nextDisk)
+    // GH490 — même type relu (écriture hors app) : titres, objets créés et supprimés repris dans
+    // l'arbre affiché et son historique, sans toucher au rangement (lib/treeRefresh.ts).
+    let shown = root
+    if (key === rootKey && prevDisk) {
+      const refreshed = refreshTreeFromDisk(root, prevDisk, nextDisk)
+      if (JSON.stringify(refreshed) !== JSON.stringify(root)) {
+        refreshRoot(r => refreshTreeFromDisk(r, prevDisk, nextDisk))
+        shown = refreshed
+      }
+    }
+    if (key !== rootKey || disk === JSON.stringify(shown)) baseRootRef.current = disk
     if (key !== rootKey) {
       resetRoot(treeData.root ?? [])
       setRootKey(key)

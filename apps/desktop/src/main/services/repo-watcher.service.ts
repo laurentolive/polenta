@@ -116,13 +116,12 @@ export class RepoWatcherService {
   }
 
   private onFileChanged(repoPath: string, absolutePath: string): void {
-    const rel = path.relative(repoPath, absolutePath)
-    this.reqIndex.invalidateFile(repoPath, rel)
-    this.testsIndex.invalidateFile(repoPath, rel)
-    // Normalized to posix separators so listeners can pattern-match a single, OS-independent
-    // form (`path.relative` returns backslashes on Windows) — mirrors `rel` above but that one
-    // must stay in OS form for `invalidateFile`, which re-joins it against the filesystem.
-    const relPosix = rel.split(path.sep).join('/')
+    // Séparateurs posix (`path.relative` rend des antislashs sous Windows) : les index comme les
+    // abonnés comparent des préfixes `requirements/`, `tests/`… GH490 — l'index recevait la forme
+    // OS, ne s'oubliait jamais sous Windows, et une écriture hors app (MCP) restait invisible.
+    const relPosix = path.relative(repoPath, absolutePath).split(path.sep).join('/')
+    this.reqIndex.invalidateFile(repoPath, relPosix)
+    this.testsIndex.invalidateFile(repoPath, relPosix)
     for (const listener of this.listeners) listener(repoPath, relPosix)
   }
 

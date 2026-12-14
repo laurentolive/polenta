@@ -111,6 +111,12 @@ export function useLiveFileSync(): void {
       if (relPath.startsWith('queries/')) inv({ queryKey: ['suivi-updates'] })
       // GH203 — vues d'équipe : pull, autre onglet, résolution de conflit.
       if (relPath === '*' || relPath.startsWith('.polenta/views/')) inv({ queryKey: ['saved-views'] })
+      // GH490 — types lus dans le schéma d'un autre repo que la clé (composant) : catalogue des types
+      // de la vue Suivi (clé du repo racine) et type d'un test (clé du repo du test).
+      if (relPath === '*' || relPath === '.polenta/schema.yaml' || relPath === 'polenta-repo.yaml') {
+        inv({ queryKey: ['suivi-object-types'] })
+        inv({ queryKey: ['test-type-def'] })
+      }
 
       if (relPath === '*') {
         inv({ predicate: (q) => q.queryKey[1] === repoPath })
@@ -185,6 +191,9 @@ export function useLiveFileSync(): void {
         inv({
           predicate: (q) => q.queryKey[0] === 'objects' && q.queryKey[1] === repoPath && q.queryKey[2] === category,
         })
+        // GH490 — arbre du type (panneau latéral, vues Excel et Word) : il porte le titre des objets
+        // et les objets non classés (GH180) ; un objet modifié ou créé hors app doit y apparaître.
+        inv({ queryKey: ['tree', repoPath] })
       }
     })
     // GH44 — version web : connexion d'événements rétablie après une coupure, des changements ont

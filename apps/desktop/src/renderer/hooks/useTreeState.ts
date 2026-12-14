@@ -7,6 +7,7 @@ import { buildFilterRegex, NO_FILTER_OPTIONS, type FilterOptions } from '../lib/
 type TreeAction =
   | { type: 'SET_ROOT'; root: TypeTreeNode[] }
   | { type: 'RESET_ROOT'; root: TypeTreeNode[] }
+  | { type: 'REFRESH'; transform: (root: TypeTreeNode[]) => TypeTreeNode[] }
   | { type: 'UNDO' }
   | { type: 'REDO' }
 
@@ -31,6 +32,15 @@ function historyReducer(state: TreeHistoryState, action: TreeAction): TreeHistor
       if (JSON.stringify(state.present) === JSON.stringify(action.root)) return state
       const past = [...state.past, state.present].slice(-MAX_HISTORY)
       return { past, present: action.root, future: [] }
+    }
+    case 'REFRESH': {
+      // GH490 — données relues sur disque (titres, objets créés ou supprimés hors app) : appliqué à
+      // chaque état, pour qu'une annulation ne fasse pas revenir un titre périmé.
+      return {
+        past: state.past.map(action.transform),
+        present: action.transform(state.present),
+        future: state.future.map(action.transform),
+      }
     }
     case 'UNDO': {
       if (state.past.length === 0) return state
@@ -67,6 +77,8 @@ export interface TreeStateResult {
   redo: () => void
   /** Replace the current state without recording history (e.g. after initial load) */
   resetRoot: (root: TypeTreeNode[]) => void
+  /** GH490 — applies `transform` to the current state and to every history entry, without recording */
+  refreshRoot: (transform: (root: TypeTreeNode[]) => TypeTreeNode[]) => void
 }
 
 export function useTreeState(initialRoot: TypeTreeNode[] = []): TreeStateResult {
@@ -88,6 +100,10 @@ export function useTreeState(initialRoot: TypeTreeNode[] = []): TreeStateResult 
     dispatch({ type: 'RESET_ROOT', root })
   }, [])
 
+  const refreshRoot = useCallback((transform: (root: TypeTreeNode[]) => TypeTreeNode[]) => {
+    dispatch({ type: 'REFRESH', transform })
+  }, [])
+
   return {
     root: state.present,
     canUndo: state.past.length > 0,
@@ -96,6 +112,7 @@ export function useTreeState(initialRoot: TypeTreeNode[] = []): TreeStateResult 
     undo,
     redo,
     resetRoot,
+    refreshRoot,
   }
 }
 

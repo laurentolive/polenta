@@ -13,6 +13,7 @@ import { CoverageBadge } from './CoverageBadge'
 import { RevalidationFlag } from './RevalidationFlag'
 import { ParamRefText } from '../parameters/ParamRefText'
 import { RichTextField } from '../RichTextField'
+import { isInEditorOverlay } from '../../contexts/ParamRefContext'
 import { StaticRichTextViewer } from '../../lib/staticRichText'
 import { buildFilterRegex, NO_FILTER_OPTIONS, type FilterOptions } from '../../lib/textFilter'
 import { MultiEnumPopover } from './MultiEnumPopover'
@@ -263,7 +264,10 @@ function RichTextInlineField({
             // ne referme pas l'édition, sinon RichTextField (et sa toolbar) se
             // démonte au milieu d'un flux async qui dépend justement d'un tel
             // dialogue (même correctif que RichTextField.tsx).
-            if (e.relatedTarget && !e.currentTarget.contains(e.relatedTarget as Node)) {
+            // GH494 — le focus qui part vers le sélecteur de paramètres (ou son dialogue de
+            // création) ne referme pas l'édition : le choix s'insère dans cet éditeur, qui
+            // reprend ensuite le focus.
+            if (e.relatedTarget && !e.currentTarget.contains(e.relatedTarget as Node) && !isInEditorOverlay(e.relatedTarget)) {
               commit()
             }
           }}>

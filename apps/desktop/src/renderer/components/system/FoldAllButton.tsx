@@ -5,8 +5,8 @@ import type { TypeTreeNode } from '@polenta/types'
 import { foldAllAction } from './foldAll'
 
 /**
- * GH478 — bouton à bascule « Tout déplier » / « Tout replier » des dossiers d'une vue (Tableau :
- * en-tête de la colonne des chevrons ; Document : barre d'outils). Rien quand il n'y a aucun
+ * GH478 — bouton à bascule « Tout déplier » / « Tout replier » des dossiers d'une vue (barre d'outils,
+ * en Tableau comme en Document — GH501). Rien quand il n'y a aucun
  * dossier à replier.
  */
 export function FoldAllButton({ root, collapsed, onChange, className }: {

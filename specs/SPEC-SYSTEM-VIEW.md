@@ -134,7 +134,35 @@ lien) et se combine en ET avec les filtres propres à l'écran.
   composant/type, au changement d'onglet (GH479 : deux onglets sur le même type ne partagent pas
   leurs filtres de colonne ; vaut pour toutes les grilles), ou à la fermeture du projet. Un filtre sur une colonne masquée
   (via la configuration des colonnes visibles) est oublié.
-- Non disponible dans la vue Document — celle-ci ne conserve que le filtre global.
+- Vue Document : pas d'en-têtes de colonne ; le même filtre y passe par le bouton « Filtrer par
+  champ » (§Filtre par champ de la vue Document, GH499), avec un état propre au Document.
+
+### Filtre par champ de la vue Document (GH499)
+
+- Bouton entonnoir dans la barre d'outils, juste à droite de 👁, en Vue Document seulement (pas pour
+  les campagnes). Avec au moins un filtre actif : icône en couleur active et pastille du nombre de
+  champs filtrés.
+- Popup ancrée sous le bouton : une case par champ du type — d'abord les champs affichés (en-tête de
+  carte : section, nom, ID, statut, version ; puis les champs cochés de l'onglet Document de 👁),
+  puis, sous « Champs non affichés », les autres (champs système, champs du type, colonnes calculées,
+  un type de lien par case). `Étapes` n'est pas proposé. Case cochée : saisie + options casse / mot
+  entier / regex ; décocher retire le filtre ; « Effacer les filtres » décoche tout.
+- Règle identique au filtre de colonne de la Vue Tableau : texte affiché (libellés de statut,
+  d'enum, du badge de vérification, reflets, IDs liés), « contient », regex invalide sans effet, ET
+  entre champs et avec le filtre global. Le texte est calculé par les mêmes fonctions
+  (`cellDisplayText.ts`) que la Vue Tableau. Une section sans élément retenu n'est pas affichée ;
+  aucun élément retenu : « Aucun élément ».
+- `Échap` dans une saisie vide son texte (popup ouverte, touche consommée — GH33) ; `Échap` hors
+  saisie, clic extérieur ou nouveau clic sur le bouton ferment la popup sans rien vider ni toucher au
+  filtre global.
+- État propre au Document (pas partagé avec les filtres de colonne du Tableau, qui oublient une
+  colonne masquée), non persisté, absent des vues enregistrées : gardé au passage Tableau ↔ Document
+  et au changement des champs affichés ; remis à zéro au changement de repo / nœud / type, d'onglet
+  (GH479) et à la création par « + Nouvel élément » (GH463) ; oublié si le champ quitte le schéma.
+- La couverture, les reflets et les colonnes calculées sont calculés pour un champ filtré même non
+  affiché. Limite : une sous-colonne de colonne éclatée (GH126) n'est proposée qu'une fois connue
+  (affichée ou découverte par 👁).
+- Export depuis la Vue Document (docx, pdf, gabarit) : seuls les éléments retenus.
 
 ### Arbre
 
@@ -270,6 +298,7 @@ Ligne unique en haut de la zone principale, maximisant la densité de la vue doc
 | **↩ ↪** | Undo / Redo |
 | **🔍** | Activer / désactiver le filtre dans le panel gauche |
 | **👁** | Configuration des champs visibles (icône œil depuis GH235, anciennement ⚙️) |
+| **Filtre** | Vue Document : filtre par champ (GH499, §Filtre par champ de la vue Document) |
 | **↕▯** | Hauteur max des lignes — Vue Excel uniquement, masqué pour les campagnes (T168, cf. §Vue Excel) |
 | **[vue]** | Sélecteur de vue : Excel / Word (le mode Édition s'active par double-clic ou icône inline, pas par ce sélecteur) |
 | **Enregistrer** | Apparaît uniquement si des modifications sont en attente |
@@ -585,6 +614,8 @@ sélectionnées. L'historique GH77 reste dans la section repliée des éditeurs.
   vue Tableau.
 - **Tout déplier / tout replier (GH478)** : même bouton à bascule que la vue Tableau, dans la barre
   d'outils, sur l'état propre du Document (`collapsedFoldersWord`) ; absent titres masqués.
+- **Filtre par champ (GH499)** : bouton de la barre d'outils, cf. §Filtre par champ de la vue
+  Document.
 - Édition inline : clic sur un champ (curseur `text` au survol).
 - Champs système : lecture seule, visuellement distincts.
 - **Goto depuis l'arbre (T164)** : la carte de l'élément (ou l'en-tête de section pour un

@@ -17,7 +17,7 @@ les deux vues.
 
 | Fichier | Changement |
 |---|---|
-| `renderer/lib/cellDisplayText.ts` (nouveau) | `linkCellText`, `rawCellText`, `displayCellText` + contexte `CellTextContext` (numéros de section, liens, libellé de couverture, reflets, libellés de statut, enums à libellés). Pur, testé. |
+| `components/system/cellDisplayText.ts` (nouveau ; d'abord prévu dans `lib/`, placé à côté de `ReflectionCell.tsx` dont il dépend) | `linkCellText`, `rawCellText`, `displayCellText` + contexte `CellTextContext` (numéros de section, liens, libellé de couverture, reflets, libellés de statut, enums à libellés). Pur, testé. |
 | `components/system/ExcelView.tsx` | `getLinkCellValue`, `getCellText`, `getCellDisplayText` délèguent aux fonctions pures (comportement inchangé). |
 | `components/system/documentFieldFilters.ts` (nouveau) | `documentFilterFieldKeys(...)` : clés proposées, ordre de l'onglet Document de 👁, plus les champs d'en-tête (`section`, `name`, `id`, `status`, `version`), sans `steps`. `fieldFilterKeep(root, objectsById, active, textOf)` : `Set` des objectIds retenus, ou `undefined` sans filtre actif. |
 | `components/system/DocumentFieldFilterButton.tsx` (nouveau) | Bouton entonnoir + pastille, popup (cases, saisie + `FilterOptionsToggle`, séparateur « Champs non affichés », « Effacer les filtres »). Fermeture : clic extérieur, nouveau clic, `Échap` hors saisie ; `Échap` dans une saisie vide le texte, consommé (GH33). |
@@ -37,6 +37,11 @@ les deux vues.
 - **Colonne calculée filtrée non affichée** : ajoutée aux `visibleKeys` de `useComputedColumns` pour
   être exécutée et fusionnée. Effet de bord accepté : le filtre global cherche aussi dans sa valeur
   (comme pour une colonne calculée affichée).
+- **Remise à zéro** aussi à la création par « + Nouvel élément » (`filtersResetSeq`, GH463), et
+  couverture / reflets / colonnes calculées tirés par un filtre seulement en Vue Document (revue de
+  code du sprint 1).
+- **Limite** : une sous-colonne de colonne éclatée (GH126) n'est proposée qu'une fois connue
+  (affichée ou découverte par 👁) ; documentée dans SPEC-SYSTEM-VIEW.
 - Rejeté : filtrer dans `WordView` (il faudrait y redescendre liens, couverture, reflets et
   libellés, et l'export n'en profiterait pas) ; partager l'état avec `ExcelView` (Q1).
 

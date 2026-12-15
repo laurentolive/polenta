@@ -35,6 +35,14 @@ export function matchesColumnFilters<R>(row: R, active: readonly ActiveColumnFil
   return active.every(({ key, re }) => re.test(getText(row, key)))
 }
 
+/** GH499 — retire le filtre d'une colonne ; même objet si elle n'en a pas. */
+export function removeColumnFilter(filters: ColumnFilters, key: string): ColumnFilters {
+  if (!(key in filters)) return filters
+  const next = { ...filters }
+  delete next[key]
+  return next
+}
+
 /** Retire les filtres des colonnes qui ne sont plus affichées ; même objet si rien ne change. */
 export function purgeColumnFilters(filters: ColumnFilters, visibleKeys: readonly string[]): ColumnFilters {
   const stale = Object.keys(filters).filter(key => !visibleKeys.includes(key))

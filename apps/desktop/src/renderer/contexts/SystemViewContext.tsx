@@ -295,13 +295,12 @@ export interface SystemViewState {
 
 // ── Context ───────────────────────────────────────────────────────────────────
 
-/** GH479 — filtre de l'arbre latéral d'un onglet. */
-interface TabFilter {
-  visible: boolean
+/** GH479 / GH493 — filtre de l'arbre latéral d'un type dans un onglet. */
+interface TypeFilter {
   text: string
   options: FilterOptions
 }
-const NO_TAB_FILTER: TabFilter = { visible: false, text: '', options: { caseSensitive: false, wholeWord: false, regex: false } }
+const NO_TYPE_FILTER: TypeFilter = { text: '', options: { caseSensitive: false, wholeWord: false, regex: false } }
 
 const SystemViewContext = createContext<SystemViewState | null>(null)
 
@@ -744,20 +743,28 @@ export function SystemViewProvider({ children, currentProjectId }: ProviderProps
   // GH479 — un filtre par onglet : tous les onglets partagent ce fournisseur (un onglet n'est
   // qu'une URL), un état unique filtrait aussi les autres onglets. Rangé sous l'onglet actif,
   // retrouvé en y revenant ; sans TabsProvider (tests), une seule entrée.
+  // GH493 — texte et options rangés aussi par type (repo / nœud / type) : un lien d'élément vers un
+  // autre type, dans le même onglet, arrivait sous le filtre du type quitté, qui masquait la cible
+  // (liste et page vides). Précédent retrouve le filtre du type d'origine. La visibilité de la barre
+  // reste propre à l'onglet.
   const activeTabId = useOptionalTabs()?.activeTabId ?? ''
-  const [filtersByTab, setFiltersByTab] = useState<Record<string, TabFilter>>({})
-  const tabFilter = filtersByTab[activeTabId] ?? NO_TAB_FILTER
-  const { visible: filterVisible, text: filter, options: filterOptions } = tabFilter
-  const updateTabFilter = useCallback((patch: Partial<TabFilter>) => {
-    setFiltersByTab(prev => {
-      const current = prev[activeTabId] ?? NO_TAB_FILTER
-      if ((Object.keys(patch) as (keyof TabFilter)[]).every(k => current[k] === patch[k])) return prev
-      return { ...prev, [activeTabId]: { ...current, ...patch } }
+  const filterKey = `${activeTabId}\u0000${repoPath}\u0000${effectiveNodeId}\u0000${effectiveTypeId}`
+  const [filterVisibleByTab, setFilterVisibleByTab] = useState<Record<string, boolean>>({})
+  const [filtersByType, setFiltersByType] = useState<Record<string, TypeFilter>>({})
+  const filterVisible = filterVisibleByTab[activeTabId] ?? false
+  const { text: filter, options: filterOptions } = filtersByType[filterKey] ?? NO_TYPE_FILTER
+  const updateTypeFilter = useCallback((patch: Partial<TypeFilter>) => {
+    setFiltersByType(prev => {
+      const current = prev[filterKey] ?? NO_TYPE_FILTER
+      if ((Object.keys(patch) as (keyof TypeFilter)[]).every(k => current[k] === patch[k])) return prev
+      return { ...prev, [filterKey]: { ...current, ...patch } }
     })
+  }, [filterKey])
+  const setFilterVisible = useCallback((visible: boolean) => {
+    setFilterVisibleByTab(prev => (prev[activeTabId] ?? false) === visible ? prev : { ...prev, [activeTabId]: visible })
   }, [activeTabId])
-  const setFilterVisible = useCallback((visible: boolean) => updateTabFilter({ visible }), [updateTabFilter])
-  const setFilter = useCallback((text: string) => updateTabFilter({ text }), [updateTabFilter])
-  const setFilterOptions = useCallback((options: FilterOptions) => updateTabFilter({ options }), [updateTabFilter])
+  const setFilter = useCallback((text: string) => updateTypeFilter({ text }), [updateTypeFilter])
+  const setFilterOptions = useCallback((options: FilterOptions) => updateTypeFilter({ options }), [updateTypeFilter])
   // GH463 — voir `filtersResetSeq`.
   const [filtersResetSeq, setFiltersResetSeq] = useState(0)
 

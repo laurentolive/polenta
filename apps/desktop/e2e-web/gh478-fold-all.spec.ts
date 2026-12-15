@@ -5,8 +5,8 @@ import { test, expect } from '@playwright/test'
 import { setupSession } from './support/session'
 
 /**
- * GH478 — bouton « Tout déplier / Tout replier » : en-tête de la colonne des chevrons (Tableau) et
- * barre d'outils (Document). Un dossier replié (même imbriqué) → tout déplier ; sinon tout replier, à
+ * GH478 — bouton « Tout déplier / Tout replier » : barre d'outils, en Tableau comme en Document
+ * (GH501). Un dossier replié (même imbriqué) → tout déplier ; sinon tout replier, à
  * tous les niveaux. Enregistré comme un repli à la main ; Tableau et Document indépendants ; pas de
  * bouton en liste plate. Type, exigences et arbre écrits par IPC / fichier.
  */
@@ -62,6 +62,10 @@ test('GH478 — Tableau : tout replier (tous niveaux), tout déplier, retrouvé 
   await selectType()
   await s.page.getByTitle('Vue tableau').click()
   await expect(row('i1')).toBeVisible()
+
+  // GH501 — bouton dans la barre d'outils, comme en Document, plus dans l'en-tête du tableau.
+  await expect(foldAll()).toHaveCount(1)
+  await expect(excel().getByTestId('fold-all')).toHaveCount(0)
 
   // Rien de replié : le bouton propose « Tout replier ».
   await expect(foldAll()).toHaveAttribute('data-action', 'collapse')

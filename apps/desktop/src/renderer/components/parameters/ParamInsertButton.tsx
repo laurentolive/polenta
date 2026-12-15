@@ -21,7 +21,7 @@ export function ParamInsertButton({ editor, className, disabled }: { editor: Edi
         if (!target) return
         paramRefs.openPicker((e.currentTarget as HTMLElement).getBoundingClientRect(), key => {
           target.chain().focus().insertContent({ type: 'text', text: `{${key}}` }).run()
-        })
+        }, undefined, () => { if (!target.isDestroyed) target.commands.focus() })
       }}
     >
       <span className="font-mono text-xs">{'{x}'}</span>

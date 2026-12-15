@@ -251,6 +251,24 @@ export function ResizableMediaFrame({
   }
 
   return (
+    // GH497 — zone de défilement horizontal : le cadre garde sa taille (rien
+    // n'est réduit, `width` enregistré inchangé) mais ne dépasse plus de la
+    // largeur du champ ; au-delà, une barre de défilement horizontale donne
+    // accès au reste. Le padding de 5px (compensé par une marge négative,
+    // donc sans décaler la mise en page) laisse de la place aux poignées, qui
+    // débordent du cadre de 5px et seraient sinon rognées par l'overflow. En
+    // mode rognage, l'aperçu déborde volontairement du cadre (cf. plus bas) :
+    // overflow visible le temps du rognage.
+    <div
+      data-media-scroll
+      style={{
+        maxWidth: 'calc(100% + 10px)',
+        margin: -5,
+        padding: 5,
+        overflowX: cropping ? 'visible' : 'auto',
+        overflowY: cropping ? 'visible' : 'hidden',
+      }}
+    >
     <div
       ref={outerRef}
       className={`relative inline-block align-top ${className ?? ''}`}
@@ -358,6 +376,7 @@ export function ResizableMediaFrame({
       )}
 
       {menu && <NodeContextMenu x={menu.x} y={menu.y} items={menuEntries} onClose={() => setMenu(null)} />}
+    </div>
     </div>
   )
 }

@@ -1302,7 +1302,11 @@ export function SystemView() {
               <RowMaxHeightButton value={excelRowMaxLines} onChange={changeExcelRowMaxLines} />
             )}
 
-            {/* GH478 — tout déplier / tout replier, vue document (le Tableau l'a dans son en-tête) */}
+            {/* GH478 — tout déplier / tout replier ; GH501 — à la même place en Tableau et en Document,
+                chaque vue gardant son propre état. Rien en liste plate (titres masqués, T162). */}
+            {effectiveType?.category !== 'campaign' && viewMode === 'excel' && viewReady && showFoldersExcel && (
+              <FoldAllButton root={root} collapsed={collapsedFoldersExcel} onChange={stableCollapsedFoldersExcelChange} />
+            )}
             {effectiveType?.category !== 'campaign' && viewMode === 'word' && viewReady && showFoldersWord && (
               <FoldAllButton root={root} collapsed={collapsedFoldersWord} onChange={stableCollapsedFoldersWordChange} />
             )}

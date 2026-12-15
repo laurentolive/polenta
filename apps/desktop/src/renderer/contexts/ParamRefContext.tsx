@@ -26,11 +26,22 @@ export interface ParamRefApi {
    *  locale non résolue (nom pré-rempli). */
   openParameter(key: string, fromRepo?: string): void
   /** Ouvre le sélecteur d'insertion ancré sur `anchor` ; `onPick` reçoit la clé à insérer.
-   *  `extra` : candidats ajoutés en tête (T179 : champs de l'exigence liée, dans un test). */
-  openPicker(anchor: DOMRect, onPick: (key: string) => void, extra?: ParamCandidate[]): void
+   *  `extra` : candidats ajoutés en tête (T179 : champs de l'exigence liée, dans un test).
+   *  `restoreFocus` (GH494) : appelé quand le sélecteur ou le dialogue de création se ferme sans
+   *  passer par `onPick` (Échap, clic extérieur, annulation) — l'appelant y rend le focus à son éditeur. */
+  openPicker(anchor: DOMRect, onPick: (key: string) => void, extra?: ParamCandidate[], restoreFocus?: () => void): void
 }
 
 const Ctx = createContext<ParamRefApi | null>(null)
+
+/** GH494 — marque le sélecteur et le dialogue de création : un champ qui referme son édition quand
+ *  le focus le quitte (Vue Document) l'ignore quand le focus part vers eux. */
+export const EDITOR_OVERLAY_ATTR = 'data-editor-overlay'
+
+/** Vrai si `node` est dans le sélecteur de paramètres ou son dialogue de création. */
+export function isInEditorOverlay(node: EventTarget | null): boolean {
+  return node instanceof Element && !!node.closest(`[${EDITOR_OVERLAY_ATTR}]`)
+}
 
 /** `null` hors d'un `ParamRefProvider` : les rendus retombent alors sur le texte brut. */
 export function useParamRefs(): ParamRefApi | null {
@@ -43,7 +54,7 @@ interface RepoBase {
 }
 
 type DialogState =
-  | { repo: RepoParameters; parameter?: Parameter; initialName?: string; onCreated?: (name: string) => void }
+  | { repo: RepoParameters; parameter?: Parameter; initialName?: string; onCreated?: (name: string) => void; restoreFocus?: () => void }
   | null
 
 export interface ParamResolver {
@@ -120,7 +131,7 @@ export function ParamRefProvider({ repoPath, workspaceDir, projectId, children }
 }) {
   const { version, bases, resolve, target } = useParamResolver(repoPath, workspaceDir)
   const [dialog, setDialog] = useState<DialogState>(null)
-  const [picker, setPicker] = useState<{ anchor: DOMRect; onPick: (key: string) => void; extra?: ParamCandidate[] } | null>(null)
+  const [picker, setPicker] = useState<{ anchor: DOMRect; onPick: (key: string) => void; extra?: ParamCandidate[]; restoreFocus?: () => void } | null>(null)
 
   const openParameter = useCallback((key: string, fromRepo = repoPath) => {
     const { base, name, local } = target(key, fromRepo)
@@ -130,8 +141,8 @@ export function ParamRefProvider({ repoPath, workspaceDir, projectId, children }
     else if (local && !base.repo.readonly) setDialog({ repo: base.repo, initialName: name })
   }, [target, repoPath])
 
-  const openPicker = useCallback((anchor: DOMRect, onPick: (key: string) => void, extra?: ParamCandidate[]) => {
-    setPicker({ anchor, onPick, extra })
+  const openPicker = useCallback((anchor: DOMRect, onPick: (key: string) => void, extra?: ParamCandidate[], restoreFocus?: () => void) => {
+    setPicker({ anchor, onPick, extra, restoreFocus })
   }, [])
 
   const candidates = useMemo((): ParamCandidate[] => {
@@ -158,6 +169,8 @@ export function ParamRefProvider({ repoPath, workspaceDir, projectId, children }
   return (
     <Ctx.Provider value={value}>
       {children}
+      {/* Hors de tout champ : `contents` ne crée pas de boîte, l'attribut sert à `isInEditorOverlay`. */}
+      <div {...{ [EDITOR_OVERLAY_ATTR]: '' }} className="contents">
       {picker && (
         <ParamPicker
           anchor={picker.anchor}
@@ -165,11 +178,11 @@ export function ParamRefProvider({ repoPath, workspaceDir, projectId, children }
           canCreate={!!own && !own.repo.readonly}
           onPick={key => { picker.onPick(key); setPicker(null) }}
           onCreate={() => {
-            const onPick = picker.onPick
+            const { onPick, restoreFocus } = picker
             setPicker(null)
-            if (own) setDialog({ repo: own.repo, onCreated: name => onPick(name) })
+            if (own) setDialog({ repo: own.repo, onCreated: name => onPick(name), restoreFocus })
           }}
-          onClose={() => setPicker(null)}
+          onClose={() => { picker.restoreFocus?.(); setPicker(null) }}
         />
       )}
       {dialog && (
@@ -180,10 +193,12 @@ export function ParamRefProvider({ repoPath, workspaceDir, projectId, children }
           parameter={dialog.parameter}
           initialName={dialog.initialName}
           readOnly={dialog.repo.readonly}
-          onClose={() => setDialog(null)}
+          // Après une création, `onCreated` a déjà inséré et rendu le focus : `restoreFocus` est alors sans effet.
+          onClose={() => { dialog.restoreFocus?.(); setDialog(null) }}
           onSaved={(_marked, name) => dialog.onCreated?.(name)}
         />
       )}
+      </div>
     </Ctx.Provider>
   )
 }
@@ -283,7 +298,7 @@ export function ReqRefScope({ repoPath, children }: { repoPath?: string; childre
         return { status: 'req', key, field, title }
       },
       openParameter: (key, fromRepo) => { if (!isReqRefKey(key)) parent.openParameter(key, fromRepo) },
-      openPicker: (anchor, onPick, extra) => parent.openPicker(anchor, onPick, [...reqCandidates, ...(extra ?? [])]),
+      openPicker: (anchor, onPick, extra, restoreFocus) => parent.openPicker(anchor, onPick, [...reqCandidates, ...(extra ?? [])], restoreFocus),
     }
   }, [parent, linked, linkedVersion, reqCandidates, t])
 

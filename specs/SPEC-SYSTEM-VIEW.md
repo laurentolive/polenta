@@ -96,9 +96,12 @@ ici en un seul, chaque entrée étant une paire (`SystemNode`, type).
   - Les éléments non visibles ne peuvent pas être sélectionnés.
   - La vue document n'affiche que les résultats filtrés.
 - **État vide** : si aucun élément ne correspond, afficher `Aucun élément`.
-- **Propre à l'onglet** (GH479) : texte et options du filtre appartiennent à l'onglet où ils ont été
-  saisis ; les autres onglets ne sont pas filtrés, et l'onglet retrouve son filtre quand on y
-  revient. Non persisté (un onglet rouvert ou glissé dans une autre fenêtre repart sans filtre).
+- **Propre à l'onglet et au type** (GH479, GH493) : texte et options du filtre appartiennent à
+  l'onglet et au type (repo / nœud / type) où ils ont été saisis ; les autres onglets et les autres
+  types du même onglet ne sont pas filtrés. Un lien d'élément vers un autre type arrive donc sans
+  filtre sur la cible, et Précédent (ou le retour au type) retrouve le filtre du type d'origine. La
+  visibilité de la barre de filtre reste propre à l'onglet. Non persisté (un onglet rouvert ou
+  glissé dans une autre fenêtre repart sans filtre).
 
 ### Filtre par colonne (vue Tableau — T51 ; toutes les grilles — GH389)
 

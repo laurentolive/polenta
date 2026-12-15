@@ -44,7 +44,7 @@ import { buildDisplayedExportRows, buildExportOutline, buildExportRows, substitu
 import type { SchemaFieldType } from '@polenta/types'
 import { normalizeObject } from '../../lib/normalizeObject'
 import type { ObjectLink, LinkTypeDefinition, Issue, Requirement, TestCase, TypeTreeNode, CoverageStatus, MatrixCell, SavedViewRef } from '@polenta/types'
-import { flattenSystemNodes, isComputedColumnKey, fieldValueToText } from '@polenta/types'
+import { flattenSystemNodes, isComputedColumnKey, fieldValueToText, statusValueLabels } from '@polenta/types'
 import { useComputedColumns } from '../../hooks/useComputedColumns'
 import { useOpenRowTarget } from '../../hooks/useOpenRowTarget'
 import type { UpdateTestCaseDto } from '@polenta/zod-schemas'
@@ -59,6 +59,11 @@ import { TransitionScopeContext, transitionPreviewKey } from '../../hooks/useTra
 import { notifyTransitionError, notifyTransitionResult } from '../../lib/transitionNotices'
 import { REFLECTION_COLUMNS, reflectionText, type ReflectionsData } from './ReflectionCell'
 import { registerEditFlusher } from '../../lib/pendingEdits'
+import { useColumnFilters } from '../grid/useColumnFilters'
+import type { ColumnFilters } from '../grid/columnFilters'
+import { DocumentFieldFilterButton } from './DocumentFieldFilterButton'
+import { DOCUMENT_HEADER_FIELDS, documentFilterFields, fieldFilterKeep } from './documentFieldFilters'
+import { displayCellText, enumLabelFieldsOf } from './cellDisplayText'
 
 /** Défaut des colonnes passé à `useGridPrefs` : la vue système calcule ses colonnes elle-même. */
 const NO_COLUMNS: string[] = []
@@ -370,14 +375,17 @@ export function SystemView() {
     const fields = excelShown ? excelShown.fields : format === 'docx' ? shownFieldsWord : shownFieldsExcel
     // GH70 — une colonne calculée encore en cours de calcul s'exporterait vide.
     if (computed.pending && fields.some(isComputedColumnKey)) throw new Error(t('system.computed.exportPending'))
+    // GH499 — depuis la Vue Document : les éléments retenus par le filtre par champ.
+    const docKeep = viewMode === 'word' ? documentFilterKeep : undefined
+    const shownObjects = docKeep ? displayObjects.filter(o => docKeep.has(o.id)) : displayObjects
     // GH210 — reflets exportés avec le texte affiché.
     const exportObjects = reflections
-      ? displayObjects.map(o => ({
+      ? shownObjects.map(o => ({
         ...o,
         designStatus: reflectionText('designStatus', reflections.byId.get(o.id)),
         validationStatus: reflectionText('validationStatus', reflections.byId.get(o.id)),
       }))
-      : displayObjects
+      : shownObjects
     const extra: ExtraExportColumns = new Map<string, { label: string; type?: SchemaFieldType }>([...computed.exportColumns,
       ['designStatus', { label: t('system.fieldConfig.colDesign') }], ['validationStatus', { label: t('system.fieldConfig.colValidation') }]])
     const shownRows = excelShown?.rows
@@ -445,6 +453,18 @@ export function SystemView() {
   })
   const username = identityLogin ?? 'local'
 
+  // ── GH499 — filtre par champ de la Vue Document ──────────────────────────────
+  // Propre au Document (pas partagé avec les filtres de colonne du Tableau), tenu ici pour survivre
+  // au passage Tableau ↔ Document ; remis à zéro au changement de type et d'onglet (plus bas).
+  const [documentFilters, setDocumentFilters] = useState<ColumnFilters>({})
+  // Champs filtrés : une colonne calculée, la couverture ou un reflet non affichés doivent être
+  // calculés quand même — en Vue Document seulement (ailleurs, ces filtres ne servent pas).
+  const documentFiltersApply = viewMode === 'word'
+  const documentFilterKeys = useMemo(
+    () => documentFiltersApply ? Object.entries(documentFilters).filter(([, f]) => f.text.trim() !== '').map(([key]) => key) : [],
+    [documentFilters, documentFiltersApply],
+  )
+
   // ── GH70 — colonnes calculées définies par le projet ─────────────────────────
   // Exécutées si visibles dans l'onglet Tableau ou Document (les exports suivent l'un ou l'autre).
   const workspaceDirForComputed = currentProjectId ? decodeProjectId(currentProjectId) : ''
@@ -452,7 +472,7 @@ export function SystemView() {
     workspaceDir: workspaceDirForComputed,
     category: effectiveType?.category,
     objectTypeRef: effectiveNodeId && effectiveTypeId ? `${effectiveNodeId}::${effectiveTypeId}` : undefined,
-    visibleKeys: useMemo(() => [...visibleFieldsExcel, ...visibleFieldsWord], [visibleFieldsExcel, visibleFieldsWord]),
+    visibleKeys: useMemo(() => [...visibleFieldsExcel, ...visibleFieldsWord, ...documentFilterKeys], [visibleFieldsExcel, visibleFieldsWord, documentFilterKeys]),
     enabled: effectiveType?.category === 'requirement' || effectiveType?.category === 'test',
     // GH126 — panneau ⚙️ ouvert : exécuter les colonnes éclatées pour lister leurs sous-colonnes.
     discover: showFieldConfig,
@@ -515,6 +535,7 @@ export function SystemView() {
   // recalcule la couverture de tout le repo) tant qu'aucune des 3 vues n'en a besoin.
   const coverageNeeded = visibleFieldsExcel.includes('coverageStatus')
     || visibleFieldsWord.includes('coverageStatus')
+    || documentFilterKeys.includes('coverageStatus')
     || (viewMode === 'edit' && effectiveType?.category === 'requirement')
 
   // GH105 — couverture calculée sur les liens et tests de tout le workspace.
@@ -609,7 +630,7 @@ export function SystemView() {
 
   // GH210 — reflets Design et Validation : calculés seulement si une des deux colonnes est visible.
   const reflectionsNeeded = effectiveType?.category === 'requirement' && !!typeKey
-    && (viewMode === 'edit' || REFLECTION_COLUMNS.some(c => visibleFieldsExcel.includes(c) || visibleFieldsWord.includes(c)))
+    && (viewMode === 'edit' || REFLECTION_COLUMNS.some(c => visibleFieldsExcel.includes(c) || visibleFieldsWord.includes(c) || documentFilterKeys.includes(c)))
   const { data: reflectionsList } = useQuery({
     queryKey: ['reflections', repoPath, typeKey, ws.workspaceDir],
     queryFn: () => api.reflections.list(repoPath, typeKey!, ws.workspaceDir),
@@ -620,6 +641,60 @@ export function SystemView() {
     projectId: currentProjectId ?? '',
     byId: new Map(Object.entries(reflectionsList.requirements)),
   }, [reflectionsList, currentProjectId])
+
+  // ── GH499 — filtre par champ de la Vue Document : champs proposés, état, éléments retenus ──
+  const documentFilterFieldList = useMemo(() => {
+    const systemLabels: Record<string, string> = {
+      section: t('system.fieldConfig.colSection'), name: t('schema.editor.colLabel'), id: t('system.wordView.colId'),
+      status: t('system.wordView.colStatus'), version: t('system.wordView.colVersion'),
+      createdAt: t('system.fieldConfig.colCreatedAt'), author: t('system.fieldConfig.colAuthor'),
+      coverageStatus: t('system.fieldConfig.colCoverage'),
+      designStatus: t('system.fieldConfig.colDesign'), validationStatus: t('system.fieldConfig.colValidation'),
+    }
+    return documentFilterFields({
+      typeDef: effectiveType, linkTypes, objectTypeRef: typeKey ?? undefined,
+      computed: computed.available, systemLabel: key => systemLabels[key] ?? key,
+    })
+  }, [effectiveType, linkTypes, typeKey, computed.available, t])
+  const documentFilterCandidateKeys = useMemo(() => documentFilterFieldList.map(f => f.key), [documentFilterFieldList])
+  const documentColFilters = useColumnFilters(
+    documentFilterCandidateKeys, undefined,
+    useMemo(() => ({ value: documentFilters, onChange: setDocumentFilters }), [documentFilters]),
+  )
+  // Mode contrôlé : la remise à zéro (autre repo / type / onglet, GH479) revient à l'écran.
+  useEffect(() => {
+    setDocumentFilters(prev => (Object.keys(prev).length === 0 ? prev : {}))
+  }, [repoPath, typeKey, activeTab.id])
+  // GH463 — création révélée (« + Nouvel élément ») : filtres effacés, la nouvelle carte doit être
+  // visible (même règle que les filtres de colonne du Tableau).
+  const documentFiltersResetSeen = useRef(filtersResetSeq)
+  useEffect(() => {
+    if (filtersResetSeq === documentFiltersResetSeen.current) return
+    documentFiltersResetSeen.current = filtersResetSeq
+    setDocumentFilters(prev => (Object.keys(prev).length === 0 ? prev : {}))
+  }, [filtersResetSeq])
+  const documentShownKeys = useMemo(
+    () => new Set<string>([...DOCUMENT_HEADER_FIELDS, ...shownFieldsWord]),
+    [shownFieldsWord],
+  )
+  // Texte comparé : celui du filtre de colonne de la Vue Tableau (`cellDisplayText.ts`).
+  const documentFilterKeep = useMemo(() => {
+    const active = documentColFilters.active
+    if (!documentFiltersApply || active.length === 0) return undefined
+    const ctx = {
+      sectionNumbers,
+      linksByObjectId,
+      coverageLabel: (objectId: string) => {
+        const coverage = coverageByReqId.get(objectId)
+        return coverage ? t(`system.coverage.status.${coverage.coverageStatus}`) : ''
+      },
+      reflections,
+      statusLabels: effectiveType?.statuses?.length ? statusValueLabels(effectiveType.statuses) : undefined,
+      enumLabelFields: enumLabelFieldsOf(effectiveType),
+    }
+    const byId = new Map(displayObjects.map(o => [o.id, o]))
+    return fieldFilterKeep(root, byId, active, (node, obj, key) => displayCellText(node, obj, key, ctx))
+  }, [documentFiltersApply, documentColFilters.active, sectionNumbers, linksByObjectId, coverageByReqId, reflections, effectiveType, displayObjects, root, t])
   // GH139 — colonnes par défaut d'une vue : défaut du schéma (`defaultVisible`), liens compris.
   const schemaDefaultFields = useCallback((view: 'excel' | 'word') =>
     defaultVisibleFields(effectiveType, { linkTypes, objectTypeRef: typeKey ?? undefined, view }), [effectiveType, linkTypes, typeKey])
@@ -1193,6 +1268,19 @@ export function SystemView() {
               </button>
             )}
 
+            {/* GH499 — filtre par champ, Vue Document */}
+            {effectiveType?.category !== 'campaign' && viewMode === 'word' && (
+              <DocumentFieldFilterButton
+                fields={documentFilterFieldList}
+                shownKeys={documentShownKeys}
+                filters={documentColFilters.filters}
+                activeCount={documentColFilters.active.length}
+                onSet={documentColFilters.setFilter}
+                onRemove={documentColFilters.remove}
+                onClear={documentColFilters.clear}
+              />
+            )}
+
             {/* GH203 — vues enregistrées du ⚙️ */}
             {effectiveType?.category !== 'campaign' && viewMode !== 'edit' && repoPath && username && typeKey && (
               <SavedViewsMenu
@@ -1368,6 +1456,7 @@ export function SystemView() {
             onNavigateToObject={stableNavigateToObject}
             filter={filter}
             filterOptions={filterOptions}
+            keepIds={documentFilterKeep}
             gotoNodeId={gotoNodeId}
             gotoSeq={gotoSeq}
             anchorNodeId={anchorNodeId}

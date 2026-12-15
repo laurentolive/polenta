@@ -46,7 +46,8 @@ import { useGridKeyboard, isTypingTarget } from '../grid/useGridKeyboard'
 import type { GridKeyAction } from '../grid/gridKeyboard'
 import type { DisplayedExportRow } from '../../lib/exportColumns'
 import { TransitionStatusOptions } from '../transitions/TransitionStatusOptions'
-import { isReflectionColumn, ReflectionValue, reflectionText, type ReflectionsData } from './ReflectionCell'
+import { isReflectionColumn, ReflectionValue, type ReflectionsData } from './ReflectionCell'
+import { displayCellText, enumLabelFieldsOf, linkCellText, rawCellText, type CellTextContext } from './cellDisplayText'
 import { backdropDismiss } from '../../lib/backdropDismiss'
 import { useMenuPosition } from '../../hooks/useMenuPosition'
 import { useObjectCommitsDialog } from '../history/ObjectCommitsDialog'
@@ -1485,26 +1486,10 @@ function ExcelViewInner({
 
   // GH137 — `direction` : colonne d'un seul sens (`link-out::` / `link-in::`) d'un type à la fois
   // source et cible ; `both` (colonne `link::`) garde les deux sens séparés par ` | `.
-  const getLinkCellValue = useCallback((objectId: string, linkTypeName: string, direction: LinkColumnDirection = 'both'): string => {
-    if (!linksByObjectId || !objectId) return ''
-    const links = linksByObjectId.get(objectId) ?? []
-    const filtered = links.filter(l => l.type === linkTypeName)
-    const outgoing = direction === 'in' ? [] : filtered.filter(l => l.sourceId === objectId).map(l => l.targetId)
-    const incoming = direction === 'out' ? [] : filtered.filter(l => l.targetId === objectId).map(l => l.sourceId)
-    const parts: string[] = []
-    if (outgoing.length > 0) {
-      parts.push(outgoing.join(', '))
-    }
-    if (incoming.length > 0) {
-      parts.push(incoming.join(', '))
-    }
-    return parts.join(' | ')
-  }, [linksByObjectId])
+  const getLinkCellValue = useCallback((objectId: string, linkTypeName: string, direction: LinkColumnDirection = 'both'): string =>
+    linkCellText(linksByObjectId, objectId, linkTypeName, direction), [linksByObjectId])
 
-  const enumLabelFields = useMemo(
-    () => new Map((typeDef?.fields ?? []).filter(f => f.type === 'enum' && f.valueLabels).map(f => [f.name, f])),
-    [typeDef],
-  )
+  const enumLabelFields = useMemo(() => enumLabelFieldsOf(typeDef), [typeDef])
   // T176 — définition « enum » de la colonne statut, stable (prop d'une cellule mémoïsée).
   const statusFieldDef = useMemo<SchemaField | undefined>(
     () => typeDef?.statuses?.length
@@ -1515,30 +1500,29 @@ function ExcelViewInner({
 
   // Valeur texte affichée pour une colonne donnée — point de vérité unique partagé par le
   // calcul de largeur auto, le rendu de cellule et le filtrage (global + par colonne, T51).
-  const getCellText = useCallback((node: TypeTreeNode, obj: AnyObject | null | undefined, col: string): string => {
-    if (col === 'section') return sectionNumbers?.get(node.id) ?? ''
-    if (col === 'name') return node.name
-    const link = parseLinkColumn(col)
-    if (link) return getLinkCellValue(node.objectId ?? '', link.typeName, link.direction)
-    return obj ? getFieldValue(obj, col) : (col === 'id' ? node.objectId ?? '' : '')
-  }, [sectionNumbers, getLinkCellValue])
+  // GH499 — règle commune avec le filtre par champ de la Vue Document (`cellDisplayText.ts`).
+  const cellTextCtx = useMemo((): CellTextContext => ({
+    sectionNumbers,
+    linksByObjectId,
+    // GH224 — couverture : libellé affiché par le badge (vide si l'objet n'a pas d'entrée).
+    coverageLabel: (objectId: string) => {
+      const coverage = coverageByReqId?.get(objectId)
+      return coverage ? t(`system.coverage.status.${coverage.coverageStatus}`) : ''
+    },
+    reflections,
+    statusLabels: statusFieldDef?.valueLabels,
+    enumLabelFields,
+  }), [sectionNumbers, linksByObjectId, coverageByReqId, t, reflections, statusFieldDef, enumLabelFields])
+  // Valeur brute : ne dépend que des numéros de section et des liens (pas de recalcul quand la
+  // couverture ou les reflets arrivent).
+  const getCellText = useCallback((node: TypeTreeNode, obj: AnyObject | null | undefined, col: string): string =>
+    rawCellText(node, obj, col, { sectionNumbers, linksByObjectId }), [sectionNumbers, linksByObjectId])
 
   // GH136 — texte tel qu'affiché : libellé du statut à la place de son nom technique. Sert à la
-  // largeur auto et au filtre de colonne ; `getCellText` reste la valeur éditée.
-  const getCellDisplayText = useCallback((node: TypeTreeNode, obj: AnyObject | null | undefined, col: string): string => {
-    // GH224 — couverture : libellé affiché par le badge (vide si l'objet n'a pas d'entrée).
-    if (col === 'coverageStatus') {
-      const coverage = node.objectId ? coverageByReqId?.get(node.objectId) : undefined
-      return coverage ? t(`system.coverage.status.${coverage.coverageStatus}`) : ''
-    }
-    // GH210 — reflets : texte affiché, filtré et exporté.
-    if (isReflectionColumn(col)) return reflectionText(col, node.objectId ? reflections?.byId.get(node.objectId) : undefined)
-    const text = getCellText(node, obj, col)
-    if (col === 'status') return statusFieldDef?.valueLabels?.[text] ?? text
-    // GH389 — enum à libellés (GH136) : le libellé affiché (filtre de colonne, largeur, export).
-    const field = text ? enumLabelFields.get(col) : undefined
-    return field?.valueLabels?.[text] ?? text
-  }, [coverageByReqId, t, reflections, getCellText, statusFieldDef, enumLabelFields])
+  // largeur auto et au filtre de colonne ; `getCellText` reste la valeur éditée. GH210 — reflets ;
+  // GH389 — enum à libellés.
+  const getCellDisplayText = useCallback((node: TypeTreeNode, obj: AnyObject | null | undefined, col: string): string =>
+    displayCellText(node, obj, col, cellTextCtx), [cellTextCtx])
 
   // Flatten tree to render rows in order. GH389 — mémoïsé (comme les largeurs auto et le filtrage) :
   // un changement de sélection ne refait plus ces parcours de tout le tableau.

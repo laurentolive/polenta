@@ -930,7 +930,10 @@
       "computedGroupPending": "Computing columns…",
       "computedGroupEmpty": "No column in the result",
       "colDesign": "Design",
-      "colValidation": "Validation"
+      "colValidation": "Validation",
+      "fieldFilterTitle": "Filter by field",
+      "fieldFilterHidden": "Fields not shown",
+      "fieldFilterClear": "Clear filters"
     },
     "coverage": {
       "noLinkedTest": "No linked test",

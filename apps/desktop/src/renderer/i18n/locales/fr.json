@@ -930,7 +930,10 @@
       "computedGroupPending": "Calcul des colonnes…",
       "computedGroupEmpty": "Aucune colonne dans le résultat",
       "colDesign": "Design",
-      "colValidation": "Validation"
+      "colValidation": "Validation",
+      "fieldFilterTitle": "Filtrer par champ",
+      "fieldFilterHidden": "Champs non affichés",
+      "fieldFilterClear": "Effacer les filtres"
     },
     "coverage": {
       "noLinkedTest": "Aucun test lié",

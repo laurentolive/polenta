@@ -116,7 +116,7 @@ export function ResizableImageView({ node, extension, updateAttributes, selected
   const resolvedSrc = state.status === 'literal' ? src : state.status === 'ok' ? state.dataUri : null
 
   return (
-    <NodeViewWrapper ref={wrapperRef} className="my-2 inline-block" data-drag-handle>
+    <NodeViewWrapper ref={wrapperRef} className="my-2 inline-block max-w-full" data-drag-handle>
       <ResizableMediaFrame
         width={width}
         height={height}

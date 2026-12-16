@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { activeColumnFilters, purgeColumnFilters, type ColumnFilter, type ColumnFilters } from './columnFilters'
+import { activeColumnFilters, purgeColumnFilters, removeColumnFilter, type ColumnFilter, type ColumnFilters } from './columnFilters'
 import { useOptionalTabs } from '../../contexts/TabsContext'
 
 export interface ColumnFilterPopoverState {
@@ -83,6 +83,8 @@ export function useColumnFilters(visibleKeys: readonly string[], resetKey?: stri
   const closePopover = useCallback(() => setPopover(null), [])
   /** GH463 — retire tous les filtres de colonne (une ligne créée doit rester visible). */
   const clear = useCallback(() => update(prev => (Object.keys(prev).length === 0 ? prev : NO_FILTERS)), [update])
+  /** GH499 — retire le filtre d'une colonne (case décochée du filtre par champ de la Vue Document). */
+  const remove = useCallback((key: string) => update(prev => removeColumnFilter(prev, key)), [update])
 
-  return { filters, active, activeKeys, setFilter, clear, popover, togglePopover, closePopover }
+  return { filters, active, activeKeys, setFilter, remove, clear, popover, togglePopover, closePopover }
 }

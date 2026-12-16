@@ -24,7 +24,7 @@ import { DrawioInsertButton } from './DrawioInsertButton'
 import { ImageInsertButton } from './ImageInsertButton'
 import { TableInsertButton } from './TableInsertButton'
 import { ParamInsertButton } from './parameters/ParamInsertButton'
-import { useParamRefs } from '../contexts/ParamRefContext'
+import { isInEditorOverlay, useParamRefs } from '../contexts/ParamRefContext'
 import { ParamRefDecoration, paramRefPluginKey } from '../tiptap/ParamRefDecoration'
 import { VIEWER_CLASS_COMPACT } from '../lib/staticRichText'
 import { HighlightColor, TextColor } from '../tiptap/RichTextColorMarks'
@@ -385,7 +385,9 @@ export function RichTextField({ value, onChange, disabled, placeholder, repoPath
           // désactive pas le contexte, sinon la toolbar (et tout composant qui
           // y vit, ex. DrawioInsertButton) se démonte au milieu d'un flux async
           // qui dépend justement d'un tel dialogue.
-          if (ctx && e.relatedTarget && !e.currentTarget.contains(e.relatedTarget as Node)) {
+          // GH504 — le sélecteur de paramètres et son dialogue de création, rendus hors du champ
+          // (`data-editor-overlay`), n'en font pas sortir (même règle que la Vue Document, GH494).
+          if (ctx && e.relatedTarget && !e.currentTarget.contains(e.relatedTarget as Node) && !isInEditorOverlay(e.relatedTarget)) {
             ctx.deactivate()
           }
         }}

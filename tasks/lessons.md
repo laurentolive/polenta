@@ -67,3 +67,7 @@ Format :
 ## 2026-12-04 — Popup qui se recalcule pendant l'action qui change son état
 - Erreur : GH485, la popup « Publier » comparait son état d'ouverture à l'état relu toutes les 3 s, y compris pendant la publication elle-même (commit, branche éphémère) : « L'état a changé » et l'encadré « branche hors intégration » apparaissaient pendant « Publication… » alors que la publication réussissait.
 - Règle : pendant une action qui modifie l'état affiché, figer le contenu de la popup à la confirmation et ne faire la vérification d'état qu'avant la confirmation. Le test retient la requête au milieu de l'action et observe le DOM à chaque mutation, pas seulement l'état final.
+
+## 2026-12-15 — Popup qui prend le focus hors d'un champ qui se ferme au blur
+- Erreur : GH494, après GH416 (clic qui remontait aux parents), le sélecteur de paramètres restait inopérant en Vue Document : son champ de recherche prend le focus et le champ richtext refermait son édition sur `blur`, démontant l'éditeur avant le choix. GH416 n'avait testé ni ce chemin ni cette vue.
+- Règle : une popup rendue hors d'un champ et qui prend le focus doit être reconnue par chaque hôte qui se ferme au `blur` (ici `data-editor-overlay`) et rendre le focus à la fermeture. Tester l'insertion dans chaque vue qui héberge le champ (Document, tableau, Excel), pas seulement une seule.

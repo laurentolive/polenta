@@ -83,7 +83,7 @@ export function openPickerAt(view: EditorView, api: ParamRefApi, from: number, r
       : state.tr.insertText(text)
     view.dispatch(tr)
     view.focus()
-  })
+  }, undefined, () => { if (!view.isDestroyed) view.focus() })
 }
 
 /**

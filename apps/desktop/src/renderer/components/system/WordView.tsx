@@ -13,6 +13,7 @@ import { CoverageBadge } from './CoverageBadge'
 import { RevalidationFlag } from './RevalidationFlag'
 import { ParamRefText } from '../parameters/ParamRefText'
 import { RichTextField } from '../RichTextField'
+import { isInEditorOverlay } from '../../contexts/ParamRefContext'
 import { StaticRichTextViewer } from '../../lib/staticRichText'
 import { buildFilterRegex, NO_FILTER_OPTIONS, type FilterOptions } from '../../lib/textFilter'
 import { MultiEnumPopover } from './MultiEnumPopover'
@@ -84,6 +85,8 @@ interface Props {
   onEditOpen?: (nodeId: string) => void
   onNavigateToObject?: (peerId: string, opts?: { newTab?: boolean }) => void
   filter?: string
+  /** GH499 — filtre par champ : IDs des éléments retenus (ET avec le filtre global) ; absent = aucun. */
+  keepIds?: ReadonlySet<string>
   /** T166 — mode du filtre global (casse / mot entier / regex). Sans lui, le filtre document
    *  restait une sous-chaîne littérale insensible à la casse, incohérent avec l'arbre latéral. */
   filterOptions?: FilterOptions
@@ -263,7 +266,10 @@ function RichTextInlineField({
             // ne referme pas l'édition, sinon RichTextField (et sa toolbar) se
             // démonte au milieu d'un flux async qui dépend justement d'un tel
             // dialogue (même correctif que RichTextField.tsx).
-            if (e.relatedTarget && !e.currentTarget.contains(e.relatedTarget as Node)) {
+            // GH494 — le focus qui part vers le sélecteur de paramètres (ou son dialogue de
+            // création) ne referme pas l'édition : le choix s'insère dans cet éditeur, qui
+            // reprend ensuite le focus.
+            if (e.relatedTarget && !e.currentTarget.contains(e.relatedTarget as Node) && !isInEditorOverlay(e.relatedTarget)) {
               commit()
             }
           }}>
@@ -835,6 +841,7 @@ export const WordView = memo(function WordView({
   onNavigateToObject,
   filter,
   filterOptions,
+  keepIds,
   stepsByObjectId,
   onStepsChange,
   gotoNodeId,
@@ -924,7 +931,10 @@ export const WordView = memo(function WordView({
   // l'expression regex est invalide → dans les deux cas on n'exclut aucune ligne.
   const filterRe = buildFilterRegex(filter ?? '', filterOptions ?? NO_FILTER_OPTIONS)
 
+  const hasFilter = !!filterRe || !!keepIds
+
   function itemMatchesFilter(node: TypeTreeNode, obj: AnyObject | null): boolean {
+    if (keepIds && (!node.objectId || !keepIds.has(node.objectId))) return false
     if (!filterRe) return true
     // Périmètre : nom de nœud + objectId + toutes les valeurs de champs (champs masqués inclus),
     // testés un par un — pas de haystack joint, pour qu'une regex ne matche pas à cheval sur
@@ -980,7 +990,7 @@ export const WordView = memo(function WordView({
 
     for (const node of nodes) {
       if (node.kind === 'folder') {
-        if (filterRe && !folderHasMatchingDescendant(node)) continue
+        if (hasFilter && !folderHasMatchingDescendant(node)) continue
 
         // T162 — titres masqués : pas de <Hn>, collapse ignoré, on descend toujours dans
         // les enfants (liste plate de cartes, numéro de section conservé sur chaque carte).
@@ -1079,11 +1089,13 @@ export const WordView = memo(function WordView({
       )}
       {commitsHistory.dialog}
       <div className="px-6 py-2">
-        {root.length === 0 ? (
-          <p className="text-ink-3 text-sm italic">{t('common.noElements')}</p>
-        ) : (
-          renderNodes(root, 0)
-        )}
+        {(() => {
+          // GH499 — filtre qui ne retient rien : même message qu'un type vide.
+          const rendered = root.length === 0 ? [] : renderNodes(root, 0)
+          return rendered.length === 0
+            ? <p className="text-ink-3 text-sm italic" data-testid="word-view-empty">{t('common.noElements')}</p>
+            : rendered
+        })()}
       </div>
 
       {/* Multi-enum popover — fixed to escape overflow clipping */}
